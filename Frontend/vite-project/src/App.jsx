@@ -1,0 +1,26 @@
+import {BrowserRouter,Route,Routes} from 'react-router-dom'
+import HomePage from './pages/HomePage'
+import LoginPage from './pages/LoginPage'
+import ItemDetailsPage from './pages/ItemDetailsPage'
+import PostItemPage from './pages/PostItemPage'
+import Navbar from './components/Navbar.jsx'
+import RegisterPage from './pages/RegisterPage.jsx'
+import MyPostsPage from "./pages/MyPostsPage"
+const App = () => {
+    return (
+        <BrowserRouter>
+        <Navbar/>
+        <div className="pt-20">
+        <Routes>
+            <Route path="/" element={<HomePage />} />
+            <Route path="/Post" element={<PostItemPage />} />
+            <Route path="/login" element={<LoginPage />} />
+            <Route path="/item/:id" element={<ItemDetailsPage />} />
+            <Route path="/register" element={<RegisterPage />} />
+            <Route path="/my-posts" element={<MyPostsPage />} />
+        </Routes>
+        </div>
+        </BrowserRouter>
+    )
+}
+export default App
