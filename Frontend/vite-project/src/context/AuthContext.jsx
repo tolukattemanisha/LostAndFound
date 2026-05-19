@@ -1,5 +1,4 @@
 import { createContext, useContext, useState } from "react"
-
 const AuthContext = createContext()
 
 export const AuthProvider = ({ children }) => {
@@ -17,7 +16,7 @@ export const AuthProvider = ({ children }) => {
   const login = (tokenData, userData) => {
     localStorage.setItem("token", tokenData)
     localStorage.setItem("user", JSON.stringify(userData))
-
+    
     setToken(tokenData)
     setUser(userData)
   }

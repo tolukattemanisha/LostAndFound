@@ -1,8 +1,9 @@
 import { useState } from "react"
 import { useNavigate } from "react-router-dom"
-
+import { useAuth } from "../context/AuthContext"
 const PostItemPage = () => {
   const navigate = useNavigate()
+  const {token} = useAuth()
 
   const [image, setImage] = useState(null)
   const [imagePreview, setImagePreview] = useState("")
@@ -42,7 +43,7 @@ const PostItemPage = () => {
   const onSubmitItem = async (e) => {
     e.preventDefault()
 
-    const token = localStorage.getItem("token")
+    // const token = localStorage.getItem("token")
     if (!token) {
       navigate("/login")
       return

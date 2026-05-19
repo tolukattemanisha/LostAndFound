@@ -12,7 +12,7 @@ const Navbar = () => {
   //   setUser(storedUser)
   // }, [])
 
-  const {user,logout} = useAuth
+  const {user,logout} = useAuth()
   // const handleLogout = () => {
   //   localStorage.removeItem("user")
   //   localStorage.removeItem("token")

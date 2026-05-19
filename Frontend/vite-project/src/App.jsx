@@ -6,6 +6,8 @@ import PostItemPage from './pages/PostItemPage'
 import Navbar from './components/Navbar.jsx'
 import RegisterPage from './pages/RegisterPage.jsx'
 import MyPostsPage from "./pages/MyPostsPage"
+import ProtectedRoute from './components/ProtectedRoute.jsx'
+
 const App = () => {
     return (
         <BrowserRouter>
@@ -13,11 +15,11 @@ const App = () => {
         <div className="pt-20">
         <Routes>
             <Route path="/" element={<HomePage />} />
-            <Route path="/Post" element={<PostItemPage />} />
+            <Route path="/Post" element={<ProtectedRoute><PostItemPage /></ProtectedRoute>} />
             <Route path="/login" element={<LoginPage />} />
             <Route path="/item/:id" element={<ItemDetailsPage />} />
             <Route path="/register" element={<RegisterPage />} />
-            <Route path="/my-posts" element={<MyPostsPage />} />
+            <Route path="/my-posts" element={<ProtectedRoute><MyPostsPage /></ProtectedRoute>} />
         </Routes>
         </div>
         </BrowserRouter>

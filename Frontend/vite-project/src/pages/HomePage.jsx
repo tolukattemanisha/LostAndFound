@@ -2,6 +2,7 @@ import { useEffect, useState } from "react"
 import ItemCard from "../components/ItemCard"
 import Footer from "../components/Footer"
 import ProcessCard from "../components/ProcessCard"
+
 const HomePage = () => {
   const [items, setItems] = useState([])
   const [filterType, setFilterType] = useState('All')

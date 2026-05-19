@@ -1,14 +1,17 @@
 import { useState, useEffect } from "react"
 import { useNavigate } from "react-router-dom"
 import { BeatLoader } from "react-spinners"
+import { useAuth } from "../context/AuthContext"
+
 
 const MyPostsPage = () => {
   const navigate = useNavigate()
   const [myItems, setMyItems] = useState([])
   const [isLoading, setIsLoading] = useState(true)
 
+  const {token} = useAuth()
   useEffect(() => {
-    const token = localStorage.getItem("token")
+    // const token = localStorage.getItem("token")
     if (!token) {
       navigate("/login")
       return
@@ -49,7 +52,7 @@ const MyPostsPage = () => {
     const confirmed = window.confirm("Are you sure you want to delete this post?")
     if (!confirmed) return
 
-    const token = localStorage.getItem("token")
+    // const token = localStorage.getItem("token")
     const res = await fetch(`http://localhost:3000/api/items/${itemId}`, {
       method: "DELETE",
       headers: {

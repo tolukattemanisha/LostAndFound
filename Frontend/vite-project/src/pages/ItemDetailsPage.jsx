@@ -2,8 +2,11 @@ import { useState, useEffect } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import { BeatLoader } from "react-spinners"
 import {IoArrowBack} from 'react-icons/io5'
+import { useAuth } from '../context/AuthContext'
+
 const ItemDetailsPage = () => {
   const navigate = useNavigate()
+  const {token} = useAuth()
   const [itemDetails, setItemDetails] = useState({})
   const [isLoading, setIsLoading] = useState(true)
   const [isEditing, setIsEditing] = useState(false)
@@ -63,7 +66,7 @@ const ItemDetailsPage = () => {
   const isOwner = loggedInUser && itemDetails.user === loggedInUser.id
 
   const handleDelete = async () => {
-    const token = localStorage.getItem("token")
+    // const token = localStorage.getItem("token")
     const res = await fetch(`http://localhost:3000/api/items/${id}`, {
       method: "DELETE",
       headers: {
@@ -77,7 +80,7 @@ const ItemDetailsPage = () => {
 
   const handleUpdate = async (e) => {
     e.preventDefault()
-    const token = localStorage.getItem("token")
+    // const token = localStorage.getItem("token")
 
     const updatedItem = {
       title,
