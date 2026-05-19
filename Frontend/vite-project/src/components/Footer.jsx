@@ -57,7 +57,7 @@ const Footer = () => {
 
       {/* BOTTOM */}
       <div className="text-center py-5 text-[12px] text-red-200/40 tracking-wide">
-        © {new Date().getFullYear()} Foundara. Built for campus communities.
+        © {new Date().getFullYear()} Foundera. Built for campus communities.
       </div>
 
     </footer>

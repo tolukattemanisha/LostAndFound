@@ -3,16 +3,14 @@ import Item from "../models/Item.js"
 // CREATE ITEM
 export const createItem = async (req, res) => {
   try {
-
     const newItem = new Item({
   ...req.body,
   user: req.user.id 
 })
 
     const savedItem = await newItem.save()
-
     res.status(201).json(savedItem)
-
+    
   } catch (error) {
     console.error("Error creating item:", error)
     res.status(500).json({ message: error.message })

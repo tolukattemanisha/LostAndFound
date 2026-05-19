@@ -1,5 +1,8 @@
 import { useState } from "react"
 import { useNavigate } from "react-router-dom"
+import { useAuth } from "../context/AuthContext"
+
+const {login} = useAuth()
 
 const LoginPage = () => {
   const navigate = useNavigate()
@@ -30,11 +33,12 @@ const LoginPage = () => {
 
     
     // store user
-    localStorage.setItem("user", JSON.stringify(data.user))
-    localStorage.setItem("token", data.token)  // ← ADD THIS
+    // localStorage.setItem("user", JSON.stringify(data.user))
+    // localStorage.setItem("token", data.token)  // ← ADD THIS
 
+    login(data.token,data.user)
       navigate("/")
-      window.location.reload() // ⭐ ensures navbar updates
+      window.location.reload() // ensures navbar updates
 
     } catch (err) {
       setError("Something went wrong")

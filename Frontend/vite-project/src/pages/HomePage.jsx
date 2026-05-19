@@ -177,16 +177,13 @@ const HomePage = () => {
         </button>
       </div>
 
-      {/* 🔥 NEW SECTION */}
+      {/* NEW SECTION */}
   
 <section className="mt-20 px-6">
-  
   <h2 className="text-center text-2xl md:text-3xl font-semibold text-gray-900 mb-10">
     How Foundara Works
   </h2>
-
   <div className="max-w-5xl mx-auto grid md:grid-cols-3 gap-6">
-
     <ProcessCard
       step="01"
       title="Report Lost Item"
@@ -204,11 +201,9 @@ const HomePage = () => {
       title="Get It Back"
       description="Connect and safely retrieve your item."
     />
-
   </div>
 
 </section>
-
       <Footer />
     </div>
   )

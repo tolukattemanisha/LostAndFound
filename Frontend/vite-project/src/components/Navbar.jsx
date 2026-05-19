@@ -1,20 +1,27 @@
 import { Link, useNavigate } from "react-router-dom"
-import { useState, useEffect } from "react"
+// import { useState, useEffect } from "react"
+import { useAuth } from "../context/AuthContext"
 
 const Navbar = () => {
   const navigate = useNavigate()
-  const [user, setUser] = useState(null)
+  // const [user, setUser] = useState(null)
 
-  useEffect(() => {
-    const raw = localStorage.getItem("user")
-    const storedUser = raw && raw !== "undefined" ? JSON.parse(raw) : null
-    setUser(storedUser)
-  }, [])
+  // useEffect(() => {
+  //   const raw = localStorage.getItem("user")
+  //   const storedUser = raw && raw !== "undefined" ? JSON.parse(raw) : null
+  //   setUser(storedUser)
+  // }, [])
+
+  const {user,logout} = useAuth
+  // const handleLogout = () => {
+  //   localStorage.removeItem("user")
+  //   localStorage.removeItem("token")
+  //   setUser(null)
+  //   navigate("/login")
+  // }
 
   const handleLogout = () => {
-    localStorage.removeItem("user")
-    localStorage.removeItem("token")
-    setUser(null)
+    logout()
     navigate("/login")
   }
 

@@ -24,27 +24,28 @@ const RegisterPage = () => {
           password
         })
       })
-
+      console.log(res)
       const data = await res.json()
       console.log("Register response:", data)
-
+      
       if (!res.ok) {
         setError(data.message)
         return
       }
+      
 
-      // ✅ IMPORTANT FIX
+      //  IMPORTANT FIX
       localStorage.setItem("user", JSON.stringify(data.user))
 
-      alert("Account created successfully 🎉")
+      alert("Account created successfully")
 
       setName("")
       setEmail("")
       setPassword("")
       setError("")
 
-      navigate("/")
-      window.location.reload() // force navbar update
+      // navigate("/")
+      // window.location.reload() // force navbar update
 
     } catch (err) {
       console.error(err)

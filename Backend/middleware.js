@@ -24,7 +24,7 @@ export const authenticateToken = (req, res, next) => {
       }
     }
 
-    req.user = payload; // 🔥 attach user data
+    req.user = payload; //  attach user data
     next();
   });
 };

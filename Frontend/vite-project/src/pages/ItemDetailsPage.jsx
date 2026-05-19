@@ -54,7 +54,6 @@ const ItemDetailsPage = () => {
       setType(data.type)
       setContactName(data.contactName || "")
       setContactPhone(data.contactPhone)
-
       setIsLoading(false)
       console.log(data)
     }
