@@ -4,37 +4,37 @@ const AuthContext = createContext()
 export const AuthProvider = ({ children }) => {
   const [token, setToken] = useState(localStorage.getItem("token"))
 
-  const rawUser = localStorage.getItem("user")
+  const rawUser = localStorage.getItem("loggedInUser")
 
-  const [user, setUser] = useState(
+  const [userCurrentData, setUserCurrentData] = useState(
     rawUser && rawUser !== "undefined"
       ? JSON.parse(rawUser)
       : null
   )
 
   // LOGIN
-  const login = (tokenData, userData) => {
+  const login = (tokenData, currentUser) => {
     localStorage.setItem("token", tokenData)
-    localStorage.setItem("user", JSON.stringify(userData))
+    localStorage.setItem("loggedInUser", JSON.stringify(currentUser))
     
     setToken(tokenData)
-    setUser(userData)
+    setUserCurrentData(currentUser)
   }
 
   // LOGOUT
   const logout = () => {
     localStorage.removeItem("token")
-    localStorage.removeItem("user")
+    localStorage.removeItem("loggedInUser")
 
     setToken(null)
-    setUser(null)
+    setUserCurrentData(null)
   }
 
   return (
     <AuthContext.Provider
       value={{
         token,
-        user,
+        userCurrentData,
         login,
         logout,
         isAuthenticated: !!token

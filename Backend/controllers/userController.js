@@ -19,17 +19,17 @@ export const createUser = async (req, res) => {
 
     const hashedPassword = await bcrypt.hash(password, 10);
 
-    const user = new User({
+    const newUser = new User({ //newly created, not fetched from db
       name,
       email,
       password: hashedPassword,
     });
 
-    await user.save();
+    await newUser.save(); //{_id autogen,name,email,hashhed pass}
 
     res.json({
       message: "User created successfully",
-      user: { name, email },
+      createdUser: { name, email },
     });
 
   } catch (error) {
@@ -42,35 +42,35 @@ export const loginUser = async (req, res) => {
     let { email, password } = req.body
     email = email.trim().toLowerCase()
 
-    const user = await User.findOne({ email })
+    const dbUser = await User.findOne({ email })
 
-    if (!user) {
+    if (!dbUser) {
       return res.status(400).json({ message: "User not found" })
     }
 
-    const isMatch = await bcrypt.compare(password, user.password)
+    const isMatch = await bcrypt.compare(password, dbUser.password)
 
     if (!isMatch) {
       return res.status(400).json({ message: "Invalid password" })
     }
 
-   const token = jwt.sign({ id: user._id, role: user.role},process.env.JWT_SECRET,{ expiresIn: "1h" })
-console.log("JWT SECRET:", process.env.JWT_SECRET)
-console.log("TOKEN CREATED:", token)
+   const token = jwt.sign({ id: dbUser._id, role: dbUser.role},process.env.JWT_SECRET,{ expiresIn: "1h" })
+   console.log("JWT SECRET:", process.env.JWT_SECRET)
+   console.log("TOKEN CREATED:", token)
 
-res.status(200).json({
-  message: "Login successful",
-  token,
-  user: { 
-    id: user._id, 
-    name: user.name, 
-    email: user.email, 
-    role: user.role 
-  }
-})
+    res.status(200).json({
+      message: "Login successful",
+      token,
+      loggedInUser : { 
+        id: dbUser._id, 
+        name: dbUser.name, 
+        email: dbUser.email, 
+        role: dbUser.role 
+      }
+    })
 
   } catch (error) {
-    console.error("🔥 LOGIN ERROR:", error)
+    console.error("LOGIN ERROR:", error)
     res.status(500).json({ message: error.message })
   }
 }

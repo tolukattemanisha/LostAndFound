@@ -13,7 +13,7 @@ export const authenticateToken = (req, res, next) => {
     return res.status(401).json({ message: "Malformed token" });
   }
 
-  jwt.verify(token, process.env.JWT_SECRET, (err, payload) => {
+  jwt.verify(token, process.env.JWT_SECRET, (err, tokenPayload) => {
     if (err) {
       if (err.name === "TokenExpiredError") {
         return res.status(401).json({ message: "Token expired" });
@@ -24,7 +24,7 @@ export const authenticateToken = (req, res, next) => {
       }
     }
 
-    req.user = payload; //  attach user data
+    req.authUser = tokenPayload; //  attach user data
     next();
   });
 };

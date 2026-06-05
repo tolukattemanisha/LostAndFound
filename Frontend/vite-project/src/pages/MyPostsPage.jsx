@@ -10,6 +10,7 @@ const MyPostsPage = () => {
   const [isLoading, setIsLoading] = useState(true)
 
   const {token} = useAuth()
+
   useEffect(() => {
     // const token = localStorage.getItem("token")
     if (!token) {

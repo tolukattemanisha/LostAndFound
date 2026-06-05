@@ -12,7 +12,7 @@ const Navbar = () => {
   //   setUser(storedUser)
   // }, [])
 
-  const {user,logout} = useAuth()
+  const {userCurrentData,logout} = useAuth()
   // const handleLogout = () => {
   //   localStorage.removeItem("user")
   //   localStorage.removeItem("token")
@@ -48,11 +48,11 @@ const Navbar = () => {
           Home
         </Link>
 
-        <Link to="/Post" className="relative hover:text-gray-900 transition after:absolute after:left-0 after:-bottom-1 after:h-[1.5px] after:w-0 after:bg-red-500 after:transition-all after:duration-300 hover:after:w-full">
+        <Link to="/post" className="relative hover:text-gray-900 transition after:absolute after:left-0 after:-bottom-1 after:h-[1.5px] after:w-0 after:bg-red-500 after:transition-all after:duration-300 hover:after:w-full">
           Post Item
         </Link>
 
-        {!user ? (
+        {!userCurrentData ? (
           <Link to="/login" className="relative hover:text-gray-900 transition after:absolute after:left-0 after:-bottom-1 after:h-[1.5px] after:w-0 after:bg-red-500 after:transition-all after:duration-300 hover:after:w-full">
             Login
           </Link>

@@ -15,7 +15,7 @@ const App = () => {
         <div className="pt-20">
         <Routes>
             <Route path="/" element={<HomePage />} />
-            <Route path="/Post" element={<ProtectedRoute><PostItemPage /></ProtectedRoute>} />
+            <Route path="/post" element={<ProtectedRoute><PostItemPage /></ProtectedRoute>} />
             <Route path="/login" element={<LoginPage />} />
             <Route path="/item/:id" element={<ItemDetailsPage />} />
             <Route path="/register" element={<RegisterPage />} />

@@ -11,7 +11,6 @@ const PostItemPage = () => {
   const [title, setTitle] = useState("")
   const [description, setDescription] = useState("")
   const [reportedAt, setReportedAt] = useState("")
-  const [location, setLocation] = useState("")
   const [collectFrom, setCollectFrom] = useState("")
   const [type, setType] = useState("")
   const [contactName, setContactName] = useState("")
@@ -62,7 +61,6 @@ const PostItemPage = () => {
       title,
       description,
       reportedAt,
-      location,
       collectFrom,
       type,
       contactName,
@@ -88,7 +86,6 @@ const PostItemPage = () => {
         setTitle("")
         setDescription("")
         setReportedAt("")
-        setLocation("")
         setCollectFrom("")
         setType("")
         setContactName("")

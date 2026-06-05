@@ -35,7 +35,7 @@ const LoginPage = () => {
     // localStorage.setItem("user", JSON.stringify(data.user))
     // localStorage.setItem("token", data.token)  // ← ADD THIS
 
-    login(data.token,data.user)
+    login(data.token,data.loggedInUser)
       navigate("/")
 
     } catch (err) {

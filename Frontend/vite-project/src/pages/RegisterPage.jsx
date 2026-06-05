@@ -33,9 +33,8 @@ const RegisterPage = () => {
         return
       }
       
-
       //  IMPORTANT FIX
-      localStorage.setItem("user", JSON.stringify(data.user))
+      // localStorage.setItem("loggedInUser", JSON.stringify(data.createdUser))
 
       alert("Account created successfully")
 
@@ -43,9 +42,8 @@ const RegisterPage = () => {
       setEmail("")
       setPassword("")
       setError("")
-
-      // navigate("/")
-      // window.location.reload() // force navbar update
+      navigate("/login")
+      window.location.reload() // force navbar update
 
     } catch (err) {
       console.error(err)

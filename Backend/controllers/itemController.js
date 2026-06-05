@@ -5,7 +5,7 @@ export const createItem = async (req, res) => {
   try {
     const newItem = new Item({
   ...req.body,
-  user: req.user.id 
+  ownerId: req.authUser.id
 })
 
     const savedItem = await newItem.save()
@@ -23,7 +23,7 @@ export const getItems = async (req, res) => {
   try {
     const { type, search, sort, page = 1, limit = 6 } = req.query
 
-    let query = {}
+    let query = {} 
 
     if (type) {
       query.type = type
@@ -84,7 +84,7 @@ export const updateItem = async (req, res) => {
     }
 
     //  OWNERSHIP CHECK
-    if (item.user.toString() !== req.user.id) {
+    if (item.ownerId.toString() !== req.authUser.id) {
       return res.status(403).json({ message: "Not authorized" })
     }
 
@@ -111,8 +111,8 @@ export const deleteItem = async (req, res) => {
       return res.status(404).json({ message: "Item not found" })
     }
 
-    // 🔥 OWNERSHIP CHECK
-    if (item.user.toString() !== req.user.id) {
+    // OWNERSHIP CHECK
+    if (item.ownerId.toString() !== req.authUser.id) {
       return res.status(403).json({ message: "Not authorized" })
     }
 
@@ -127,7 +127,7 @@ export const deleteItem = async (req, res) => {
 
 export const getMyItems = async (req, res) => {
   try {
-    const items = await Item.find({ user: req.user.id })
+    const items = await Item.find({ ownerId : req.authUser.id })
     res.status(200).json(items)
   } catch (error) {
     res.status(500).json({ message: error.message })

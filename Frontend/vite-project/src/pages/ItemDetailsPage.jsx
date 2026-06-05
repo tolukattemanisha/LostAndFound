@@ -12,7 +12,7 @@ const ItemDetailsPage = () => {
   const [isEditing, setIsEditing] = useState(false)
   const { id } = useParams()
 
-  const raw = localStorage.getItem("user")
+  const raw = localStorage.getItem("loggedInUser")
   const loggedInUser = raw && raw !== "undefined" ? JSON.parse(raw) : null
 
   // edit form states
@@ -31,7 +31,7 @@ const ItemDetailsPage = () => {
 
       const formattedData = {
         id: data._id,
-        user: data.user,
+        ownerId: data.ownerId,
         date: new Date(data.date).toLocaleDateString("en-IN", {
           day: "numeric",
           month: "short",
