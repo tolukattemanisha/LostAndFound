@@ -132,7 +132,7 @@ const HomePage = () => {
 
       {/* ITEMS */}
       {items.length === 0 ? (
-        <p className="text-center text-gray-400 mt-16">No items found 😕</p>
+        <p className="text-center text-gray-400 mt-16">No items found</p>
       ) : (
         <div className="mt-16 max-w-6xl mx-auto bg-white rounded-3xl 
         shadow-[0_20px_60px_rgba(0,0,0,0.06)] p-6 sm:p-8">

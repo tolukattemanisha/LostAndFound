@@ -14,6 +14,7 @@ const ItemDetailsPage = () => {
 
   const raw = localStorage.getItem("loggedInUser")
   const loggedInUser = raw && raw !== "undefined" ? JSON.parse(raw) : null
+  console.log(loggedInUser)
 
   // edit form states
   const [title, setTitle] = useState("")
@@ -28,7 +29,7 @@ const ItemDetailsPage = () => {
     const getItems = async () => {
       const response = await fetch(`http://localhost:3000/api/items/${id}`)
       const data = await response.json()
-
+      console.log(data)
       const formattedData = {
         id: data._id,
         ownerId: data.ownerId,
@@ -63,7 +64,8 @@ const ItemDetailsPage = () => {
     getItems()
   }, [id])
 
-  const isOwner = loggedInUser && itemDetails.user === loggedInUser.id
+
+  const isOwner = loggedInUser && itemDetails.ownerId === loggedInUser.id
 
   const handleDelete = async () => {
     // const token = localStorage.getItem("token")
