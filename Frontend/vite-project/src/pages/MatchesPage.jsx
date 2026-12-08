@@ -217,8 +217,9 @@ const MatchesPage = () => {
 
   if (isLoading) {
     return (
-      <div className="flex justify-center items-center min-h-screen">
+      <div className="flex justify-center items-center min-h-[calc(100vh-5rem)]" role="status" aria-live="polite">
         <BeatLoader color="#DC2626" />
+        <span className="sr-only">Loading matches...</span>
       </div>
     )
   }
@@ -226,7 +227,7 @@ const MatchesPage = () => {
   const unreadNotifications = notifications.filter((n) => !n.read)
 
   return (
-    <div className="min-h-screen bg-[#FAFAFA] pt-24 pb-16 px-4 sm:px-6">
+    <div className="min-h-[calc(100vh-5rem)] bg-[#FAFAFA] pt-10 pb-16 px-4 sm:px-6">
       <div className="max-w-5xl mx-auto space-y-8">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>

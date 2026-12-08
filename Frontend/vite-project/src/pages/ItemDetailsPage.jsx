@@ -197,57 +197,62 @@ const ItemDetailsPage = () => {
   }
 
   const renderEditForm = () => (
-    <div className="max-w-2xl mx-auto p-6 bg-white shadow-lg rounded-lg mt-10 border">
-      <h2 className="text-2xl font-bold text-gray-800 mb-4">Edit Item</h2>
+    <div className="max-w-2xl mx-auto p-6 bg-white shadow-lg rounded-lg mt-6 border border-gray-200">
+      <h1 className="text-2xl font-bold text-gray-900 mb-4">Edit Item</h1>
       <form onSubmit={handleUpdate} className="space-y-4">
 
         <div>
-          <label className="block text-sm font-semibold text-gray-700 mb-1">Title</label>
+          <label htmlFor="edit-title" className="block text-sm font-semibold text-gray-700 mb-1">Title</label>
           <input
+            id="edit-title"
             type="text"
             value={title}
             onChange={(e) => setTitle(e.target.value)}
-            className="w-full px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-red-900"
+            className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-red-900"
             required
           />
         </div>
 
         <div>
-          <label className="block text-sm font-semibold text-gray-700 mb-1">Description</label>
+          <label htmlFor="edit-description" className="block text-sm font-semibold text-gray-700 mb-1">Description</label>
           <textarea
+            id="edit-description"
             value={description}
             onChange={(e) => setDescription(e.target.value)}
-            className="w-full px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-red-900"
+            className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-red-900"
             rows="3"
           />
         </div>
 
         <div>
-          <label className="block text-sm font-semibold text-gray-700 mb-1">Location</label>
+          <label htmlFor="edit-location" className="block text-sm font-semibold text-gray-700 mb-1">Location</label>
           <input
+            id="edit-location"
             type="text"
             value={reportedAt}
             onChange={(e) => setReportedAt(e.target.value)}
-            className="w-full px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-red-900"
+            className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-red-900"
             required
           />
         </div>
 
         <div>
-          <label className="block text-sm font-semibold text-gray-700 mb-1">Collect From</label>
+          <label htmlFor="edit-collect" className="block text-sm font-semibold text-gray-700 mb-1">Collect From</label>
           <input
+            id="edit-collect"
             type="text"
             value={collectFrom}
             onChange={(e) => setCollectFrom(e.target.value)}
-            className="w-full px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-red-900"
+            className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-red-900"
           />
         </div>
 
         <div>
-          <label className="block text-sm font-semibold text-gray-700 mb-1">Type</label>
+          <span className="block text-sm font-semibold text-gray-700 mb-1">Type</span>
           <div className="flex gap-6">
-            <label className="flex items-center cursor-pointer">
+            <label htmlFor="edit-type-lost" className="flex items-center cursor-pointer">
               <input
+                id="edit-type-lost"
                 type="radio"
                 value="lost"
                 checked={type === "lost"}
@@ -256,8 +261,9 @@ const ItemDetailsPage = () => {
               />
               <span className="ml-2 text-gray-700">Lost</span>
             </label>
-            <label className="flex items-center cursor-pointer">
+            <label htmlFor="edit-type-found" className="flex items-center cursor-pointer">
               <input
+                id="edit-type-found"
                 type="radio"
                 value="found"
                 checked={type === "found"}
@@ -270,22 +276,24 @@ const ItemDetailsPage = () => {
         </div>
 
         <div>
-          <label className="block text-sm font-semibold text-gray-700 mb-1">Contact Name</label>
+          <label htmlFor="edit-contact-name" className="block text-sm font-semibold text-gray-700 mb-1">Contact Name</label>
           <input
+            id="edit-contact-name"
             type="text"
             value={contactName}
             onChange={(e) => setContactName(e.target.value)}
-            className="w-full px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-red-900"
+            className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-red-900"
           />
         </div>
 
         <div>
-          <label className="block text-sm font-semibold text-gray-700 mb-1">Phone</label>
+          <label htmlFor="edit-contact-phone" className="block text-sm font-semibold text-gray-700 mb-1">Phone</label>
           <input
+            id="edit-contact-phone"
             type="tel"
             value={contactPhone}
             onChange={(e) => setContactPhone(e.target.value)}
-            className="w-full px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-red-900"
+            className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-red-900"
             required
           />
         </div>
@@ -337,8 +345,8 @@ const ItemDetailsPage = () => {
           : "Low confidence"
 
     return (
-     <div className="max-w-2xl mx-auto mt-24 bg-white rounded-2xl 
-     shadow-[0_20px_60px_rgba(0,0,0,0.08)] border border-gray-100 overflow-hidden">
+     <div className="max-w-2xl mx-auto mt-6 bg-white rounded-2xl 
+     shadow-[0_20px_60px_rgba(0,0,0,0.08)] border border-gray-200 overflow-hidden">
 
   {itemDetails.image && (
     <img
@@ -411,7 +419,7 @@ const ItemDetailsPage = () => {
           )}
         </>
       ) : (
-        <p className="col-span-2 text-xs text-gray-400 mt-2">
+        <p className="col-span-2 text-xs text-gray-600 mt-2">
           Contact details are hidden to protect privacy and will be shared with a verified claimant.
         </p>
       )}
@@ -428,7 +436,7 @@ const ItemDetailsPage = () => {
           <h2 id="ai-analysis-heading" className="text-sm font-semibold text-gray-900">
             AI analysis
           </h2>
-          <p className="text-xs text-gray-400">Generated by Gemini</p>
+          <p className="text-xs text-gray-600">Generated by Gemini</p>
         </div>
 
         <dl className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm bg-gray-50 p-4 rounded-xl border border-gray-100">
@@ -543,7 +551,7 @@ const ItemDetailsPage = () => {
                   <span className="font-semibold text-gray-800">
                     {log.agent} — {log.action}
                   </span>
-                  <span className="text-gray-400">{log.durationMs}ms</span>
+                  <span className="text-gray-600">{log.durationMs}ms</span>
                 </div>
                 {log.summary && <p className="text-gray-600 mt-0.5">{log.summary}</p>}
               </li>
@@ -585,8 +593,9 @@ const ItemDetailsPage = () => {
   }
 
   const renderLoader = () => (
-    <div className="flex justify-center items-center min-h-screen">
+    <div className="flex justify-center items-center min-h-[calc(100vh-5rem)]" role="status" aria-live="polite">
       <BeatLoader />
+      <span className="sr-only">Loading item details...</span>
     </div>
   )
 

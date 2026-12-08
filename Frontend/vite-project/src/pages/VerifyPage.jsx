@@ -182,7 +182,7 @@ const VerifyPage = () => {
   }
 
   return (
-    <div className="min-h-screen bg-[#FAFAFA] pt-24 pb-16 px-4 sm:px-6">
+    <div className="min-h-[calc(100vh-5rem)] bg-[#FAFAFA] pt-10 pb-16 px-4 sm:px-6">
       <div className="max-w-2xl mx-auto bg-white rounded-2xl border border-gray-200 shadow-sm p-6 sm:p-8 space-y-6">
         <div className="flex items-center justify-between gap-4 border-b border-gray-100 pb-4">
           <div>

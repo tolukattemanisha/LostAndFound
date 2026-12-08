@@ -89,14 +89,15 @@ const MyPostsPage = () => {
 
   if (isLoading) {
     return (
-      <div className="flex justify-center items-center min-h-screen">
+      <div className="flex justify-center items-center min-h-[calc(100vh-5rem)]" role="status" aria-live="polite">
         <BeatLoader color="#DC2626" />
+        <span className="sr-only">Loading your posts...</span>
       </div>
     )
   }
 
   return (
-    <div className="min-h-screen bg-[#FAFAFA] pt-28 px-4 sm:px-6">
+    <div className="min-h-[calc(100vh-5rem)] bg-[#FAFAFA] pt-10 pb-16 px-4 sm:px-6">
       <div className="max-w-3xl mx-auto">
 
         {/* HEADING */}
@@ -107,7 +108,7 @@ const MyPostsPage = () => {
           <h1 className="font-jakarta text-[28px] font-bold tracking-[-0.6px] text-gray-900 leading-tight">
             My Posts
           </h1>
-          <p className="font-inter text-[12px] font-medium text-gray-500 mt-1">
+          <p className="font-inter text-[12px] font-medium text-gray-600 mt-1">
             {myItems.length} {myItems.length === 1 ? "item" : "items"} posted
           </p>
         </div>

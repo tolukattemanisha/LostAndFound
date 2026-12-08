@@ -241,10 +241,10 @@ const PostItemPage = () => {
   return (
     <div className="min-h-screen bg-gray-50 py-8 px-4">
       <div className="max-w-2xl mx-auto bg-white shadow-lg rounded-lg p-8">
-        <h2 className="text-3xl font-bold text-gray-800 mb-6 text-center">Report Item</h2>
+        <h1 className="text-3xl font-bold text-gray-900 mb-6 text-center">Report Item</h1>
 
-        {error && <p className="mb-4 p-3 bg-red-100 text-red-900 rounded-lg font-semibold">{error}</p>}
-        {success && <p className="mb-4 p-3 bg-green-100 text-green-700 rounded-lg font-semibold">{success}</p>}
+        {error && <p role="alert" aria-live="assertive" className="mb-4 p-3 bg-red-100 text-red-900 rounded-lg font-semibold">{error}</p>}
+        {success && <p role="status" aria-live="polite" className="mb-4 p-3 bg-green-100 text-green-900 rounded-lg font-semibold">{success}</p>}
 
         <form onSubmit={onSubmitItem} className="space-y-5">
 

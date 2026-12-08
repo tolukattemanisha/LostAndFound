@@ -10,10 +10,7 @@ const Navbar = () => {
   const [unreadCount, setUnreadCount] = useState(0)
 
   useEffect(() => {
-    if (!token) {
-      setUnreadCount(0)
-      return
-    }
+    if (!token) return
 
     let cancelled = false
     const fetchUnread = async () => {
@@ -38,74 +35,60 @@ const Navbar = () => {
       window.removeEventListener("notifications-updated", fetchUnread)
     }
   }, [token, location.pathname])
-  // const handleLogout = () => {
-  //   localStorage.removeItem("user")
-  //   localStorage.removeItem("token")
-  //   setUser(null)
-  //   navigate("/login")
-  // }
+
+  const displayUnread = token ? unreadCount : 0
 
   const handleLogout = () => {
     logout()
     navigate("/login")
   }
 
-  const onClickFoundera = () => navigate("/")
-
   return (
-   <nav className="fixed top-0 left-0 right-0 z-50 w-full flex justify-between items-center px-8 py-3 
-    bg-white/40 backdrop-blur-3xl 
-    border-b border-white/20 
-    shadow-[0_8px_30px_rgba(0,0,0,0.04)]">
-
-      {/* LOGO */}
-      <h2
-        onClick={onClickFoundera}
-        className="text-xl font-bold tracking-tight cursor-pointer bg-linear-to-r from-red-700 to-rose-900 bg-clip-text text-transparent"
+   <header className="sticky top-0 z-50 w-full bg-white/95 backdrop-blur-md border-b border-gray-200 shadow-xs">
+    <nav aria-label="Main navigation" className="max-w-7xl mx-auto flex justify-between items-center px-6 sm:px-8 py-3.5">
+      <Link
+        to="/"
+        className="text-xl font-bold tracking-tight bg-linear-to-r from-red-800 to-rose-950 bg-clip-text text-transparent"
       >
         Foundera
-      </h2>
+      </Link>
 
-      {/* NAV LINKS */}
-      <div className="flex gap-8 items-center text-[14px] font-medium text-gray-600">
-
-        <Link to="/" className="relative hover:text-gray-900 transition after:absolute after:left-0 after:-bottom-1 after:h-[1.5px] after:w-0 after:bg-red-500 after:transition-all after:duration-300 hover:after:w-full">
+      <div className="flex gap-6 sm:gap-8 items-center text-[14px] font-medium text-gray-700">
+        <Link to="/" className="hover:text-red-800 transition">
           Home
         </Link>
 
-        <Link to="/post" className="relative hover:text-gray-900 transition after:absolute after:left-0 after:-bottom-1 after:h-[1.5px] after:w-0 after:bg-red-500 after:transition-all after:duration-300 hover:after:w-full">
+        <Link to="/post" className="hover:text-red-800 transition">
           Post Item
         </Link>
 
         {!userCurrentData ? (
-          <Link to="/login" className="relative hover:text-gray-900 transition after:absolute after:left-0 after:-bottom-1 after:h-[1.5px] after:w-0 after:bg-red-500 after:transition-all after:duration-300 hover:after:w-full">
+          <Link to="/login" className="hover:text-red-800 transition">
             Login
           </Link>
         ) : (
           <>
-            <Link to="/my-posts" className="relative hover:text-gray-900 transition after:absolute after:left-0 after:-bottom-1 after:h-[1.5px] after:w-0 after:bg-red-500 after:transition-all after:duration-300 hover:after:w-full">
+            <Link to="/my-posts" className="hover:text-red-800 transition">
               My Posts
             </Link>
 
             <Link
               to="/matches"
-              aria-label={`Matches (${unreadCount} unread)`}
-              className="relative flex items-center gap-1.5 hover:text-gray-900 transition after:absolute after:left-0 after:-bottom-1 after:h-[1.5px] after:w-0 after:bg-red-500 after:transition-all after:duration-300 hover:after:w-full"
+              aria-label={`Matches (${displayUnread} unread)`}
+              className="relative flex items-center gap-1.5 hover:text-red-800 transition"
             >
               <span>Matches</span>
-              {unreadCount > 0 && (
-                <span className="inline-flex items-center justify-center min-w-5 h-5 px-1.5 text-[11px] font-bold rounded-full bg-red-700 text-white">
-                  {unreadCount}
+              {displayUnread > 0 && (
+                <span className="inline-flex items-center justify-center min-w-5 h-5 px-1.5 text-[11px] font-bold rounded-full bg-red-800 text-white">
+                  {displayUnread}
                 </span>
               )}
             </Link>
 
             <button
+              type="button"
               onClick={handleLogout}
-              className="px-4 py-1.5 rounded-full text-[13px] font-medium 
-              bg-linear-to-r from-red-600 to-rose-900 text-white 
-              shadow-sm hover:shadow-md hover:scale-105 
-              transition-all duration-300"
+              className="px-4 py-1.5 rounded-full text-[13px] font-medium bg-red-800 text-white hover:bg-red-900 transition"
             >
               Logout
             </button>
@@ -113,6 +96,7 @@ const Navbar = () => {
         )}
       </div>
     </nav>
+   </header>
   )
 }
 
