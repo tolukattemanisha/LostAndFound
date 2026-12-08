@@ -75,10 +75,11 @@ export const loginUser = async (req, res) => {
       return res.status(400).json({ message: "Invalid password" });
     }
 
+    const expiresIn = process.env.JWT_EXPIRES_IN || "1h";
     const token = jwt.sign(
       { id: dbUser._id, role: dbUser.role },
       process.env.JWT_SECRET,
-      { expiresIn: "1h" }
+      { expiresIn }
     );
 
     res.status(200).json({

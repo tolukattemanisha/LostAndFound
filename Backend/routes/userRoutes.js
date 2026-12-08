@@ -1,7 +1,10 @@
-import  express from 'express'
-const router = express.Router();
-import { createUser,loginUser} from '../controllers/userController.js';
+import express from "express";
+import { createUser, loginUser } from "../controllers/userController.js";
+import { loginSchema, registerSchema, validateBody } from "../validation/schemas.js";
 
-router.post("/register", createUser)
-router.post("/login",loginUser)
-export default router
+const router = express.Router();
+
+router.post("/register", validateBody(registerSchema), createUser);
+router.post("/login", validateBody(loginSchema), loginUser);
+
+export default router;

@@ -1,3 +1,4 @@
+import crypto from "node:crypto"
 import fs from "node:fs"
 import path from "node:path"
 import { fileURLToPath } from "node:url"
@@ -16,8 +17,9 @@ const storage = multer.diskStorage({
     cb(null, UPLOADS_DIR)
   },
   filename: function (req, file, cb) {
-    const safeName = file.originalname.replace(/[^a-zA-Z0-9._-]/g, "_")
-    cb(null, `${Date.now()}-${safeName}`)
+    const ext = path.extname(file.originalname || "").toLowerCase()
+    const safeExt = ALLOWED_EXTENSIONS.has(ext) ? ext : ".jpg"
+    cb(null, `${crypto.randomUUID()}${safeExt}`)
   }
 })
 
