@@ -1,8 +1,13 @@
+import { useState } from "react"
 import { Link } from "react-router-dom"
 import { resolveImageUrl } from "../config/api"
 
 const ItemCard = ({ itemDetails }) => {
   const { title, description, type, id, date, image, category, locationText, status, isSensitive } = itemDetails
+  const [failedSrc, setFailedSrc] = useState("")
+
+  const resolvedImage = resolveImageUrl(image)
+  const showImage = Boolean(resolvedImage && failedSrc !== resolvedImage)
 
   return (
     <li>
@@ -16,20 +21,26 @@ const ItemCard = ({ itemDetails }) => {
 
         {/* IMAGE */}
         {image && (
-<div className="relative h-40 w-full bg-gray-50 rounded-t-2xl">
-            <img
-              src={resolveImageUrl(image)}
-              alt={title ? `${title} (${type})` : "Reported item photo"}
-              className={`w-full h-full object-cover group-hover:scale-105 transition-transform duration-500 ${isSensitive ? "blur-sm" : ""}`}
-            />
+          <div className="relative h-40 w-full bg-gray-100 rounded-t-2xl overflow-hidden">
+            {showImage ? (
+              <img
+                src={resolvedImage}
+                alt={title ? `${title} (${type})` : "Reported item photo"}
+                onError={() => setFailedSrc(resolvedImage)}
+                className={`w-full h-full object-cover group-hover:scale-105 transition-transform duration-500 ${isSensitive ? "blur-sm" : ""}`}
+              />
+            ) : (
+              <div className="w-full h-full flex items-center justify-center text-xs font-medium text-gray-500 bg-gray-100">
+                Image unavailable
+              </div>
+            )}
 
             {/* gradient overlay */}
-          <div className="absolute inset-0 bg-linear
-            -to-t from-black/40 via-black/10 to-transparent" />
+            <div className="absolute inset-0 bg-linear-to-t from-black/40 via-black/10 to-transparent" />
 
             {/* BADGE ON IMAGE */}
             <span
-              className={`absolute -bottom-2 -right-2 px-3 py-1 text-[11px] font-semibold rounded-full 
+              className={`absolute bottom-2 right-2 px-3 py-1 text-[11px] font-semibold rounded-full 
               text-white tracking-wide z-10
               ${
                 type === "lost"

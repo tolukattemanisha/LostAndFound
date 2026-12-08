@@ -3,6 +3,7 @@ import Item from "../models/Item.js"
 import { aiAttributesSchema, analyzeItemImage, createFallbackAiAttributes } from "../agents/intakeAgent.js"
 import { generateBlurredThumbnailBuffer, toPublicItemDTO } from "../utils/privacy.js"
 import { runPipeline } from "../agents/orchestrator.js"
+import { persistUploadedFile } from "../uploads/upload.js"
 
 const getOptionalUserId = (req) => {
   const authHeader = req.header("Authorization")
@@ -35,6 +36,10 @@ export const analyzeItemPhoto = async (req, res) => {
       return res.status(400).json({ message: "Image file is required" })
     }
 
+    await persistUploadedFile(req.file).catch((persistErr) => {
+      console.error("Failed to persist uploaded file:", persistErr.message)
+    })
+
     const aiAttributes = await analyzeItemImage(req.file.path)
     return res.status(200).json({
       image: `/uploads/${req.file.filename}`,
@@ -53,6 +58,11 @@ export const analyzeItemPhoto = async (req, res) => {
 export const createItem = async (req, res) => {
   try {
     const body = req.body || {}
+    if (req.file) {
+      await persistUploadedFile(req.file).catch((persistErr) => {
+        console.error("Failed to persist uploaded file:", persistErr.message)
+      })
+    }
     const imageUrl = req.file ? `/uploads/${req.file.filename}` : (body.image || "")
 
     let aiAttributes = parseSubmittedAiAttributes(body.aiAttributes)

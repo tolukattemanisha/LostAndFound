@@ -1,6 +1,8 @@
 import fs from "node:fs/promises";
 import path from "node:path";
-import { UPLOADS_DIR } from "../uploads/upload.js";
+import mongoose from "mongoose";
+import UploadAsset from "../models/UploadAsset.js";
+import { LOCAL_UPLOADS_DIR, UPLOADS_DIR } from "../uploads/upload.js";
 
 const MIME_BY_EXT = {
   ".jpg": "image/jpeg",
@@ -27,10 +29,29 @@ export const loadImageBytes = async (imagePathOrUrl) => {
 
   if (imagePathOrUrl.startsWith("/uploads/")) {
     const safeFile = path.basename(imagePathOrUrl);
-    const fullPath = path.join(UPLOADS_DIR, safeFile);
-    const buffer = await fs.readFile(fullPath);
     const ext = path.extname(safeFile).toLowerCase();
-    return { buffer, mimeType: MIME_BY_EXT[ext] || "image/jpeg" };
+    const fallbackMime = MIME_BY_EXT[ext] || "image/jpeg";
+
+    for (const dir of [UPLOADS_DIR, LOCAL_UPLOADS_DIR]) {
+      try {
+        const buffer = await fs.readFile(path.join(dir, safeFile));
+        return { buffer, mimeType: fallbackMime };
+      } catch {
+        // Try next source
+      }
+    }
+
+    if (mongoose.connection.readyState === 1) {
+      const asset = await UploadAsset.findOne({ filename: safeFile }).lean();
+      if (asset?.data) {
+        const buffer = Buffer.isBuffer(asset.data)
+          ? asset.data
+          : Buffer.from(asset.data.buffer || asset.data);
+        return { buffer, mimeType: asset.contentType || fallbackMime };
+      }
+    }
+
+    throw new Error(`Upload not found: ${safeFile}`);
   }
 
   const ext = path.extname(imagePathOrUrl).toLowerCase();

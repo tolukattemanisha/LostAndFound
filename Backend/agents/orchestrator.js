@@ -1,7 +1,5 @@
-import path from "node:path";
 import AgentLog from "../models/AgentLog.js";
 import Item from "../models/Item.js";
-import { UPLOADS_DIR } from "../uploads/upload.js";
 import { analyzeItemImage } from "./intakeAgent.js";
 import { ensureItemEmbedding } from "./embeddingService.js";
 import { findMatches } from "./matchingAgent.js";
@@ -44,10 +42,7 @@ export const runPipeline = async (itemOrId) => {
       (item.image.startsWith("http://") || item.image.startsWith("https://"));
 
     if (!hasAi && item.image && (item.image.startsWith("/uploads/") || hasRemoteImage)) {
-      const imageSource = item.image.startsWith("/uploads/")
-        ? path.join(UPLOADS_DIR, path.basename(item.image))
-        : item.image;
-      const aiAttributes = await analyzeItemImage(imageSource);
+      const aiAttributes = await analyzeItemImage(item.image);
       const updates = { aiAttributes };
       if ((!item.title || item.title === "Reported Item") && aiAttributes.suggestedTitle) {
         updates.title = aiAttributes.suggestedTitle;

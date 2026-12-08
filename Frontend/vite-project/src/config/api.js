@@ -15,8 +15,16 @@ export const parseJsonSafe = async (response) => {
 
 export const resolveImageUrl = (imagePath) => {
   if (!imagePath) return ""
-  if (imagePath.startsWith("http://") || imagePath.startsWith("https://") || imagePath.startsWith("blob:")) {
-    return imagePath
+  const trimmed = String(imagePath).trim()
+  if (trimmed.startsWith("blob:") || trimmed.startsWith("data:")) {
+    return trimmed
   }
-  return `${API_BASE_URL}${imagePath.startsWith("/") ? "" : "/"}${imagePath}`
+  const localOriginMatch = trimmed.match(/^https?:\/\/(?:localhost|127\.0\.0\.1)(?::\d+)?(\/.*)$/i)
+  if (localOriginMatch) {
+    return `${API_BASE_URL}${localOriginMatch[1]}`
+  }
+  if (trimmed.startsWith("http://") || trimmed.startsWith("https://")) {
+    return trimmed
+  }
+  return `${API_BASE_URL}${trimmed.startsWith("/") ? "" : "/"}${trimmed}`
 }

@@ -6,7 +6,8 @@ import helmet from "helmet"
 import mongoose from "mongoose"
 import itemRoutes from "./routes/itemRoutes.js"
 import userRoutes from "./routes/userRoutes.js"
-import { UPLOADS_DIR } from "./uploads/upload.js"
+import { LOCAL_UPLOADS_DIR, UPLOADS_DIR } from "./uploads/upload.js"
+import UploadAsset from "./models/UploadAsset.js"
 
 dotenv.config({ path: new URL("./.env", import.meta.url) })
 
@@ -71,6 +72,28 @@ app.use(async (req, res, next) => {
 app.use("/api", itemRoutes)
 app.use("/users", userRoutes)
 app.use("/uploads", express.static(path.resolve(UPLOADS_DIR)))
+app.use("/uploads", express.static(path.resolve(LOCAL_UPLOADS_DIR)))
+app.get("/uploads/:filename", async (req, res) => {
+  try {
+    const safeName = path.basename(req.params.filename || "")
+    if (!safeName) {
+      return res.status(404).json({ message: "Image not found" })
+    }
+    const asset = await UploadAsset.findOne({ filename: safeName }).lean()
+    if (!asset?.data) {
+      return res.status(404).json({ message: "Image not found" })
+    }
+    const buffer = Buffer.isBuffer(asset.data)
+      ? asset.data
+      : Buffer.from(asset.data.buffer || asset.data)
+    res.set("Content-Type", asset.contentType || "image/jpeg")
+    res.set("Cache-Control", "public, max-age=31536000, immutable")
+    return res.status(200).send(buffer)
+  } catch (err) {
+    console.error("Error serving upload asset:", err.message)
+    return res.status(500).json({ message: "Failed to load image" })
+  }
+})
 
 // Health route
 app.get("/", (req, res) => {

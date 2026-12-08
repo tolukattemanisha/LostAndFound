@@ -14,6 +14,7 @@ const ItemDetailsPage = () => {
   const [isReprocessing, setIsReprocessing] = useState(false)
   const [reprocessError, setReprocessError] = useState("")
   const [isLoading, setIsLoading] = useState(true)
+  const [imgFailed, setImgFailed] = useState(false)
   const [isEditing, setIsEditing] = useState(false)
   const { id } = useParams()
 
@@ -345,11 +346,18 @@ const ItemDetailsPage = () => {
      shadow-[0_20px_60px_rgba(0,0,0,0.08)] border border-gray-200 overflow-hidden">
 
   {itemDetails.image && (
-    <img
-      src={resolveImageUrl(itemDetails.image)}
-      alt={itemDetails.title || "Reported item image"}
-      className={`w-full h-64 object-cover ${!isOwner && isSensitive ? "blur-sm" : ""}`}
-    />
+    imgFailed ? (
+      <div className="w-full h-64 bg-gray-100 flex items-center justify-center text-sm text-gray-500">
+        Image unavailable
+      </div>
+    ) : (
+      <img
+        src={resolveImageUrl(itemDetails.image)}
+        alt={itemDetails.title || "Reported item image"}
+        onError={() => setImgFailed(true)}
+        className={`w-full h-64 object-cover ${!isOwner && isSensitive ? "blur-sm" : ""}`}
+      />
+    )
   )}
 
   <div className="p-6">

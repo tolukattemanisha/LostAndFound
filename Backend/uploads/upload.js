@@ -1,15 +1,19 @@
 import crypto from "node:crypto"
 import fs from "node:fs"
+import fsPromises from "node:fs/promises"
 import os from "node:os"
 import path from "node:path"
 import { fileURLToPath } from "node:url"
+import mongoose from "mongoose"
 import multer from "multer"
+import UploadAsset from "../models/UploadAsset.js"
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const IS_SERVERLESS = Boolean(process.env.VERCEL || process.env.AWS_LAMBDA_FUNCTION_NAME)
+export const LOCAL_UPLOADS_DIR = path.join(__dirname, "files")
 export const UPLOADS_DIR = IS_SERVERLESS
   ? path.join(os.tmpdir(), "foundera-uploads")
-  : path.join(__dirname, "files")
+  : LOCAL_UPLOADS_DIR
 fs.mkdirSync(UPLOADS_DIR, { recursive: true })
 
 const ALLOWED_MIME_TYPES = new Set(["image/jpeg", "image/png", "image/webp"])
@@ -57,6 +61,20 @@ export const uploadSingleImage = (req, res, next) => {
 
     return res.status(400).json({ message: err.message || "Invalid file upload" })
   })
+}
+
+export const persistUploadedFile = async (file) => {
+  if (!file?.path || !file?.filename) return null
+  if (mongoose.connection.readyState !== 1) return null
+
+  const data = await fsPromises.readFile(file.path)
+  const contentType = file.mimetype || "image/jpeg"
+  await UploadAsset.findOneAndUpdate(
+    { filename: file.filename },
+    { filename: file.filename, contentType, data },
+    { upsert: true, returnDocument: "after" }
+  )
+  return `/uploads/${file.filename}`
 }
 
 export default upload

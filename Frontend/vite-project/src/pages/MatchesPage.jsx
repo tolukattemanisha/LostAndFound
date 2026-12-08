@@ -383,7 +383,10 @@ const MatchesPage = () => {
                           <img
                             src={resolveImageUrl(item.image)}
                             alt={item.title ? `${label}: ${item.title}` : `${label} image`}
-                            className="w-24 h-24 rounded-lg object-cover shrink-0 border border-gray-200"
+                            onError={(e) => {
+                              e.currentTarget.style.display = "none"
+                            }}
+                            className="w-24 h-24 rounded-lg object-cover shrink-0 border border-gray-200 bg-gray-100"
                           />
                         ) : (
                           <div className="w-24 h-24 rounded-lg bg-gray-200 flex items-center justify-center text-xs text-gray-500 shrink-0">
