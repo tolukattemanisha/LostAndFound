@@ -1,6 +1,7 @@
 import { useState } from "react"
 import { useNavigate } from "react-router-dom"
 import { useAuth } from "../context/AuthContext"
+import { API_BASE_URL, parseJsonSafe } from "../config/api"
 
 
 const LoginPage = () => {
@@ -14,31 +15,34 @@ const LoginPage = () => {
     e.preventDefault()
 
     try {
-      const res = await fetch("http://localhost:3000/users/login", {
+      const res = await fetch(`${API_BASE_URL}/users/login`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json"
         },
-        body: JSON.stringify({ email, password })
+        body: JSON.stringify({
+          email: email.trim().toLowerCase(),
+          password
+        })
       })
 
-      const data = await res.json()
-      console.log("Login response:", data)
+      const data = await parseJsonSafe(res)
 
       if (!res.ok) {
-        setError(data.message)
+        setError(data.message || "Login failed")
         return
       }
 
-    
-    // store user
-    // localStorage.setItem("user", JSON.stringify(data.user))
-    // localStorage.setItem("token", data.token)  // ← ADD THIS
+      if (!data.token || !data.loggedInUser) {
+        setError("Invalid login response from server")
+        return
+      }
 
-    login(data.token,data.loggedInUser)
+      login(data.token, data.loggedInUser)
       navigate("/")
 
     } catch (err) {
+      console.error(err)
       setError("Something went wrong")
     }
   }

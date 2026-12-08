@@ -1,18 +1,43 @@
-import { Link, useNavigate } from "react-router-dom"
-// import { useState, useEffect } from "react"
+import { useEffect, useState } from "react"
+import { Link, useLocation, useNavigate } from "react-router-dom"
 import { useAuth } from "../context/AuthContext"
+import { API_BASE_URL, parseJsonSafe } from "../config/api"
 
 const Navbar = () => {
   const navigate = useNavigate()
-  // const [user, setUser] = useState(null)
+  const location = useLocation()
+  const { userCurrentData, token, logout } = useAuth()
+  const [unreadCount, setUnreadCount] = useState(0)
 
-  // useEffect(() => {
-  //   const raw = localStorage.getItem("user")
-  //   const storedUser = raw && raw !== "undefined" ? JSON.parse(raw) : null
-  //   setUser(storedUser)
-  // }, [])
+  useEffect(() => {
+    if (!token) {
+      setUnreadCount(0)
+      return
+    }
 
-  const {userCurrentData,logout} = useAuth()
+    let cancelled = false
+    const fetchUnread = async () => {
+      try {
+        const res = await fetch(`${API_BASE_URL}/api/notifications`, {
+          headers: { Authorization: `Bearer ${token}` },
+        })
+        if (!res.ok) return
+        const data = await parseJsonSafe(res)
+        if (!cancelled) {
+          setUnreadCount(Number(data?.unreadCount || 0))
+        }
+      } catch {
+        // ignore transient errors in navbar badge
+      }
+    }
+
+    fetchUnread()
+    window.addEventListener("notifications-updated", fetchUnread)
+    return () => {
+      cancelled = true
+      window.removeEventListener("notifications-updated", fetchUnread)
+    }
+  }, [token, location.pathname])
   // const handleLogout = () => {
   //   localStorage.removeItem("user")
   //   localStorage.removeItem("token")
@@ -60,6 +85,19 @@ const Navbar = () => {
           <>
             <Link to="/my-posts" className="relative hover:text-gray-900 transition after:absolute after:left-0 after:-bottom-1 after:h-[1.5px] after:w-0 after:bg-red-500 after:transition-all after:duration-300 hover:after:w-full">
               My Posts
+            </Link>
+
+            <Link
+              to="/matches"
+              aria-label={`Matches (${unreadCount} unread)`}
+              className="relative flex items-center gap-1.5 hover:text-gray-900 transition after:absolute after:left-0 after:-bottom-1 after:h-[1.5px] after:w-0 after:bg-red-500 after:transition-all after:duration-300 hover:after:w-full"
+            >
+              <span>Matches</span>
+              {unreadCount > 0 && (
+                <span className="inline-flex items-center justify-center min-w-5 h-5 px-1.5 text-[11px] font-bold rounded-full bg-red-700 text-white">
+                  {unreadCount}
+                </span>
+              )}
             </Link>
 
             <button

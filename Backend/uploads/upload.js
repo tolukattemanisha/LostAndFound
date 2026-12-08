@@ -1,26 +1,56 @@
-// import multer from "multer"
+import fs from "node:fs"
+import path from "node:path"
+import { fileURLToPath } from "node:url"
+import multer from "multer"
 
-// const storage = multer.diskStorage({
-//   destination: function (req, file, cb) {
-//     cb(null, "uploads/")
-//   },
-//   filename: function (req, file, cb) {
-//     cb(null, Date.now() + "-" + file.originalname)
-//   }
-// })
+const __dirname = path.dirname(fileURLToPath(import.meta.url))
+export const UPLOADS_DIR = path.join(__dirname, "files")
+fs.mkdirSync(UPLOADS_DIR, { recursive: true })
 
-// const fileFilter = (req, file, cb) => {
-//   if (file.mimetype.startsWith("image/")) {
-//     cb(null, true)
-//   } else {
-//     cb(new Error("Only images are allowed"), false)
-//   } 
-// }
+const ALLOWED_MIME_TYPES = new Set(["image/jpeg", "image/png", "image/webp"])
+const ALLOWED_EXTENSIONS = new Set([".jpg", ".jpeg", ".png", ".webp"])
+const MAX_FILE_SIZE_BYTES = 5 * 1024 * 1024
 
-// const upload = multer({
-//   storage,
-//   fileFilter,
-//   limits: { fileSize: 5 * 1024 * 1024 } // 5MB
-// })
+const storage = multer.diskStorage({
+  destination: function (req, file, cb) {
+    cb(null, UPLOADS_DIR)
+  },
+  filename: function (req, file, cb) {
+    const safeName = file.originalname.replace(/[^a-zA-Z0-9._-]/g, "_")
+    cb(null, `${Date.now()}-${safeName}`)
+  }
+})
 
-// export default upload
+const fileFilter = (req, file, cb) => {
+  const ext = path.extname(file.originalname || "").toLowerCase()
+  if (ALLOWED_MIME_TYPES.has(file.mimetype) && ALLOWED_EXTENSIONS.has(ext)) {
+    cb(null, true)
+  } else {
+    cb(new Error("Only jpg, png, and webp images are allowed"), false)
+  }
+}
+
+const upload = multer({
+  storage,
+  fileFilter,
+  limits: { fileSize: MAX_FILE_SIZE_BYTES }
+})
+
+export const uploadSingleImage = (req, res, next) => {
+  const contentType = req.headers["content-type"] || ""
+  if (!contentType.includes("multipart/form-data")) {
+    return next()
+  }
+
+  upload.single("image")(req, res, (err) => {
+    if (!err) return next()
+
+    if (err instanceof multer.MulterError && err.code === "LIMIT_FILE_SIZE") {
+      return res.status(400).json({ message: "Image size must not exceed 5MB" })
+    }
+
+    return res.status(400).json({ message: err.message || "Invalid file upload" })
+  })
+}
+
+export default upload

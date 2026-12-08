@@ -6,6 +6,7 @@ import PostItemPage from './pages/PostItemPage'
 import Navbar from './components/Navbar.jsx'
 import RegisterPage from './pages/RegisterPage.jsx'
 import MyPostsPage from "./pages/MyPostsPage"
+import MatchesPage from "./pages/MatchesPage"
 import ProtectedRoute from './components/ProtectedRoute.jsx'
 
 const App = () => {
@@ -20,6 +21,7 @@ const App = () => {
             <Route path="/item/:id" element={<ItemDetailsPage />} />
             <Route path="/register" element={<RegisterPage />} />
             <Route path="/my-posts" element={<ProtectedRoute><MyPostsPage /></ProtectedRoute>} />
+            <Route path="/matches" element={<ProtectedRoute><MatchesPage /></ProtectedRoute>} />
         </Routes>
         </div>
         </BrowserRouter>

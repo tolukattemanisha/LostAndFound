@@ -1,10 +1,17 @@
+import path from "node:path"
 import express from "express"
 import dotenv from "dotenv"
 import cors from "cors"
 import mongoose from "mongoose"
 import itemRoutes from './routes/itemRoutes.js'
 import userRoutes from './routes/userRoutes.js'
-dotenv.config()
+import { UPLOADS_DIR } from './uploads/upload.js'
+dotenv.config({ path: new URL("./.env", import.meta.url) })
+
+if (!process.env.MONGO_URI || !process.env.JWT_SECRET) {
+  console.error("Missing required environment variables: MONGO_URI and/or JWT_SECRET")
+  process.exit(1)
+}
  
 const app = express()
 app.use(cors())
@@ -21,12 +28,10 @@ const connectDB = async () => {
   }
 }
 
-connectDB()
-
 app.use("/api", itemRoutes)
 app.use("/users", userRoutes);
 
-// app.use("/uploads", express.static("uploads")) 
+app.use("/uploads", express.static(path.resolve(UPLOADS_DIR))) 
 // Test route
 app.get("/", (req, res) => {
   res.send("Foundora backend running")
@@ -40,6 +45,11 @@ app.use((req, res) => {
 
 const PORT = process.env.PORT || 3000
 
-app.listen(PORT, () => {
-  console.log(`Server running on port ${PORT}`)
-})
+const startServer = async () => {
+  await connectDB()
+  app.listen(PORT, () => {
+    console.log(`Server running on port ${PORT}`)
+  })
+}
+
+startServer()

@@ -2,6 +2,7 @@ import { useState, useEffect } from "react"
 import { useNavigate } from "react-router-dom"
 import { BeatLoader } from "react-spinners"
 import { useAuth } from "../context/AuthContext"
+import { API_BASE_URL, parseJsonSafe } from "../config/api"
 
 
 const MyPostsPage = () => {
@@ -9,52 +10,72 @@ const MyPostsPage = () => {
   const [myItems, setMyItems] = useState([])
   const [isLoading, setIsLoading] = useState(true)
 
-  const {token} = useAuth()
+  const { token, logout } = useAuth()
 
   useEffect(() => {
-    // const token = localStorage.getItem("token")
     if (!token) {
       navigate("/login")
       return
     }
 
     const getMyItems = async () => {
-      const response = await fetch("http://localhost:3000/api/items/my-items", {
-        headers: {
-          "Authorization": `Bearer ${token}`
+      try {
+        const response = await fetch(`${API_BASE_URL}/api/items/my-items`, {
+          headers: {
+            "Authorization": `Bearer ${token}`
+          }
+        })
+
+        if (response.status === 401 || response.status === 403) {
+          logout()
+          navigate("/login")
+          return
         }
-      })
-      const data = await response.json()
 
-      const formattedData = data.map(each => ({
-        id: each._id,
-        title: each.title,
-        description: each.description,
-        type: each.type,
-        date: new Date(each.date).toLocaleDateString("en-IN", {
-          day: "numeric",
-          month: "short",
-          year: "numeric"
-        }),
-        reportedAt: each.reportedAt,
-        collectFrom: each.collectFrom,
-        contactName: each.contactName,
-        contactPhone: each.contactPhone,
-      }))
+        const data = await parseJsonSafe(response)
+        if (!response.ok || !Array.isArray(data)) {
+          setMyItems([])
+          setIsLoading(false)
+          return
+        }
 
-      setMyItems(formattedData)
-      setIsLoading(false)
+        const formattedData = data.map(each => ({
+          id: each._id,
+          title: each.title,
+          description: each.description,
+          type: each.type,
+          status: each.status || "open",
+          category: each.aiAttributes?.category || "other",
+          date: new Date(each.date).toLocaleDateString("en-IN", {
+            day: "numeric",
+            month: "short",
+            year: "numeric"
+          }),
+          locationText: each.locationText || each.reportedAt || "",
+          eventTime: each.eventTime || "",
+          collectFrom: each.collectFrom,
+          contactName: each.contactName,
+          contactPhone: each.contactPhone,
+          privateDetails: each.privateDetails || "",
+          visibleText: each.aiAttributes?.visibleText || "",
+        }))
+
+        setMyItems(formattedData)
+      } catch (err) {
+        console.error(err)
+      } finally {
+        setIsLoading(false)
+      }
     }
 
     getMyItems()
-  }, [])
+  }, [token, logout, navigate])
 
   const handleDelete = async (itemId) => {
     const confirmed = window.confirm("Are you sure you want to delete this post?")
     if (!confirmed) return
 
-    // const token = localStorage.getItem("token")
-    const res = await fetch(`http://localhost:3000/api/items/${itemId}`, {
+    const res = await fetch(`${API_BASE_URL}/api/items/${itemId}`, {
       method: "DELETE",
       headers: {
         "Authorization": `Bearer ${token}`
@@ -148,12 +169,19 @@ const MyPostsPage = () => {
                     </p>
 
                     {/* EXTRA DETAILS */}
-                    {(item.collectFrom || item.contactName || item.contactPhone) && (
+                    {(item.locationText || item.collectFrom || item.contactName || item.contactPhone || item.privateDetails || item.visibleText) && (
                       <div className="mt-3 pt-3 border-t border-gray-100 flex flex-wrap gap-x-5 gap-y-1">
+
+                        {item.locationText && (
+                          <p className="font-inter text-[12px] text-gray-500">
+                            <span className="font-semibold text-gray-700">Location: </span>
+                            {item.locationText}
+                          </p>
+                        )}
 
                         {item.collectFrom && (
                           <p className="font-inter text-[12px] text-gray-500">
-                            <span className="font-semibold text-gray-700">Location: </span>
+                            <span className="font-semibold text-gray-700">Collect From: </span>
                             {item.collectFrom}
                           </p>
                         )}
@@ -169,6 +197,20 @@ const MyPostsPage = () => {
                           <p className="font-inter text-[12px] text-gray-500">
                             <span className="font-semibold text-gray-700">Phone: </span>
                             {item.contactPhone}
+                          </p>
+                        )}
+
+                        {item.privateDetails && (
+                          <p className="font-inter text-[12px] text-gray-500">
+                            <span className="font-semibold text-gray-700">Private Details: </span>
+                            {item.privateDetails}
+                          </p>
+                        )}
+
+                        {item.visibleText && (
+                          <p className="font-inter text-[12px] text-gray-500">
+                            <span className="font-semibold text-gray-700">Visible Text: </span>
+                            {item.visibleText}
                           </p>
                         )}
 

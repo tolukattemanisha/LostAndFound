@@ -1,0 +1,142 @@
+import fs from "node:fs/promises";
+import path from "node:path";
+import { Jimp, JimpMime } from "jimp";
+import { UPLOADS_DIR } from "../uploads/upload.js";
+
+const SENSITIVE_RULES = [
+  {
+    canonicalCategory: "id card",
+    keywords: [
+      "student id",
+      "id card",
+      "id-card",
+      "identity card",
+      "national id",
+      "driver license",
+      "drivers license",
+      "driving license",
+      "aadhaar",
+      "pan card",
+    ],
+    resolveLabel: (text) => (text.includes("student") ? "Student ID card" : "ID card"),
+  },
+  {
+    canonicalCategory: "bank card",
+    keywords: ["bank card", "credit card", "debit card", "atm card", "visa card", "mastercard"],
+    resolveLabel: () => "Bank card",
+  },
+  {
+    canonicalCategory: "wallet",
+    keywords: ["wallet", "purse"],
+    resolveLabel: () => "Wallet",
+  },
+  {
+    canonicalCategory: "passport",
+    keywords: ["passport"],
+    resolveLabel: () => "Passport",
+  },
+];
+
+export const getSensitiveInfo = (item) => {
+  const haystack = [
+    item?.aiAttributes?.category,
+    item?.aiAttributes?.subcategory,
+    item?.title,
+    item?.description,
+  ]
+    .filter(Boolean)
+    .join(" ")
+    .toLowerCase();
+
+  for (const rule of SENSITIVE_RULES) {
+    if (rule.keywords.some((kw) => haystack.includes(kw))) {
+      return {
+        isSensitive: true,
+        canonicalCategory: rule.canonicalCategory,
+        sensitiveLabel: rule.resolveLabel(haystack),
+      };
+    }
+  }
+
+  return {
+    isSensitive: false,
+    canonicalCategory: null,
+    sensitiveLabel: "",
+  };
+};
+
+export const maskSensitiveDescription = (item, sensitiveLabel) => {
+  const action = item?.type === "lost" ? "lost" : "found";
+  const location = (item?.locationText || item?.reportedAt || "").trim();
+  return location
+    ? `${sensitiveLabel} ${action} near ${location}`
+    : `${sensitiveLabel} ${action} on campus`;
+};
+
+export const toPublicItemDTO = (item) => {
+  const sensitive = getSensitiveInfo(item);
+  const category = item?.aiAttributes?.category || sensitive.canonicalCategory || "other";
+  const generalLocation = (item?.locationText || item?.reportedAt || "").trim();
+  const publicImage = item?.image
+    ? sensitive.isSensitive
+      ? `/api/items/${item._id}/thumbnail`
+      : item.image
+    : "";
+
+  return {
+    _id: item._id,
+    image: publicImage,
+    title: item.title,
+    category,
+    description: sensitive.isSensitive
+      ? maskSensitiveDescription(item, sensitive.sensitiveLabel)
+      : item.description || "",
+    type: item.type,
+    date: item.date,
+    locationText: generalLocation,
+    status: item.status || "open",
+    isSensitive: sensitive.isSensitive,
+  };
+};
+
+const FALLBACK_BLUR_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="240" height="160" viewBox="0 0 240 160">
+  <defs>
+    <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#e5e7eb"/>
+      <stop offset="100%" stop-color="#cbd5e1"/>
+    </linearGradient>
+  </defs>
+  <rect width="240" height="160" fill="url(#g)"/>
+  <text x="50%" y="50%" dominant-baseline="middle" text-anchor="middle" fill="#475569" font-family="sans-serif" font-size="13">Sensitive Thumbnail Hidden</text>
+</svg>`;
+
+export const generateBlurredThumbnailBuffer = async (imagePathOrUrl) => {
+  if (!imagePathOrUrl) {
+    return { buffer: Buffer.from(FALLBACK_BLUR_SVG), contentType: "image/svg+xml" };
+  }
+
+  try {
+    let sourceInput;
+    if (imagePathOrUrl.startsWith("/uploads/")) {
+      const safeFile = path.basename(imagePathOrUrl);
+      const localPath = path.join(UPLOADS_DIR, safeFile);
+      sourceInput = await fs.readFile(localPath);
+    } else if (imagePathOrUrl.startsWith("http://") || imagePathOrUrl.startsWith("https://")) {
+      const res = await fetch(imagePathOrUrl);
+      if (!res.ok) {
+        throw new Error(`Upstream fetch failed: ${res.status}`);
+      }
+      sourceInput = Buffer.from(await res.arrayBuffer());
+    } else {
+      throw new Error("Unsupported image path");
+    }
+
+    const img = await Jimp.read(sourceInput);
+    img.resize({ w: 240 }).blur(18);
+    const buffer = await img.getBuffer(JimpMime.jpeg);
+    return { buffer, contentType: "image/jpeg" };
+  } catch (error) {
+    console.error("Thumbnail blur fallback:", error.message);
+    return { buffer: Buffer.from(FALLBACK_BLUR_SVG), contentType: "image/svg+xml" };
+  }
+};

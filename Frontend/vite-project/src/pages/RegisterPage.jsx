@@ -1,5 +1,6 @@
 import { useState } from "react"
 import { useNavigate } from "react-router-dom"
+import { API_BASE_URL, parseJsonSafe } from "../config/api"
 
 const RegisterPage = () => {
   const navigate = useNavigate()
@@ -12,29 +13,30 @@ const RegisterPage = () => {
   const handleRegister = async (e) => {
     e.preventDefault()                                    
 
+    const trimmedName = name.trim()
+    if (!trimmedName) {
+      setError("Name is required")
+      return
+    }
+
     try {
-      const res = await fetch("http://localhost:3000/users/register", {
+      const res = await fetch(`${API_BASE_URL}/users/register`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json"
         },
         body: JSON.stringify({
-          name,
+          name: trimmedName,
           email: email.trim().toLowerCase(),
           password
         })
       })
-      console.log(res)
-      const data = await res.json()
-      console.log("Register response:", data)
+      const data = await parseJsonSafe(res)
       
       if (!res.ok) {
-        setError(data.message)
+        setError(data.message || "Registration failed")
         return
       }
-      
-      //  IMPORTANT FIX
-      // localStorage.setItem("loggedInUser", JSON.stringify(data.createdUser))
 
       alert("Account created successfully")
 
@@ -43,7 +45,6 @@ const RegisterPage = () => {
       setPassword("")
       setError("")
       navigate("/login")
-      window.location.reload() // force navbar update
 
     } catch (err) {
       console.error(err)

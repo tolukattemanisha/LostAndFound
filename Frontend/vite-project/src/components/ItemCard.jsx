@@ -1,7 +1,8 @@
 import { Link } from "react-router-dom"
+import { resolveImageUrl } from "../config/api"
 
 const ItemCard = ({ itemDetails }) => {
-  const { title, description, type, id, date, image } = itemDetails
+  const { title, description, type, id, date, image, category, locationText, status, isSensitive } = itemDetails
 
   return (
     <li>
@@ -17,9 +18,9 @@ const ItemCard = ({ itemDetails }) => {
         {image && (
 <div className="relative h-40 w-full bg-gray-50 rounded-t-2xl">
             <img
-              src={image}
-              alt={title}
-              className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+              src={resolveImageUrl(image)}
+              alt={title ? `${title} (${type})` : "Reported item photo"}
+              className={`w-full h-full object-cover group-hover:scale-105 transition-transform duration-500 ${isSensitive ? "blur-sm" : ""}`}
             />
 
             {/* gradient overlay */}
@@ -59,10 +60,15 @@ const ItemCard = ({ itemDetails }) => {
             </span>
           )}
 
-          {/* DATE */}
-          <p className="text-[11px] text-gray-400 mb-1 font-medium tracking-wide">
-            {date}
-          </p>
+          {/* DATE & CATEGORY */}
+          <div className="flex items-center justify-between gap-2 mb-1">
+            <p className="text-[11px] text-gray-400 font-medium tracking-wide">
+              {date}
+            </p>
+            <span className="text-[10px] font-semibold uppercase tracking-wider text-gray-500 bg-gray-100 px-2 py-0.5 rounded-full">
+              {category || "other"}
+            </span>
+          </div>
 
           {/* TITLE */}
           <h3 className="text-m font-bold text-gray-900 leading-snug group-hover:text-red-700 transition-colors duration-200">
@@ -73,6 +79,13 @@ const ItemCard = ({ itemDetails }) => {
           <p className="text-xs text-gray-500 mt-1.5 leading-relaxed line-clamp-2 font-semibold">
             {description}
           </p>
+
+          {(locationText || status) && (
+            <div className="mt-2.5 flex items-center justify-between text-[11px] text-gray-500">
+              <span className="truncate">{locationText ? `Location: ${locationText}` : ""}</span>
+              {status && <span className="uppercase tracking-wider font-medium">{status}</span>}
+            </div>
+          )}
 
         </div>
       </Link>

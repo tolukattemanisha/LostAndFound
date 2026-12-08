@@ -2,6 +2,7 @@ import { useEffect, useState } from "react"
 import ItemCard from "../components/ItemCard"
 import Footer from "../components/Footer"
 import ProcessCard from "../components/ProcessCard"
+import { API_BASE_URL } from "../config/api"
 
 const HomePage = () => {
   const [items, setItems] = useState([])
@@ -22,7 +23,7 @@ const HomePage = () => {
     const getItems = async () => {
       const type = filterType === "All" ? "" : filterType
       const response = await fetch(
-        `http://localhost:3000/api/items?type=${type}&sort=${sortType}&search=${searchInput}&page=${currentPage}&limit=6`
+        `${API_BASE_URL}/api/items?type=${type}&sort=${sortType}&search=${searchInput}&page=${currentPage}&limit=6`
       )
       const data = await response.json()
 
@@ -30,6 +31,10 @@ const HomePage = () => {
         id: each._id,
         title: each.title,
         description: each.description,
+        category: each.category || "other",
+        locationText: each.locationText || "",
+        status: each.status || "open",
+        isSensitive: Boolean(each.isSensitive),
         type: each.type,
         image: each.image,
         date: new Date(each.date).toLocaleDateString("en-IN", {
