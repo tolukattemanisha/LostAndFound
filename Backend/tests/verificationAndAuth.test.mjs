@@ -103,16 +103,19 @@ describe("Auth, Ownership & Verification Agent Tests", () => {
       }),
     });
 
-    GoogleGenAI.mockImplementation(() => ({
-      models: {
-        generateContent: vi.fn().mockResolvedValue({
-          text: '```json\n{"questions":[{"id":"q1","text":"What engraving is on the back?"},{"id":"q2","text":"Where is the scratch located?"},{"id":"q3","text":"What colour is the strap?"}]}\n```',
-        }),
-      },
-    }));
+    GoogleGenAI.mockImplementation(function () {
+      return {
+        models: {
+          generateContent: vi.fn().mockResolvedValue({
+            text: '```json\n{"questions":[{"id":"q1","text":"What engraving is on the back?"},{"id":"q2","text":"Where is the scratch located?"},{"id":"q3","text":"What colour is the strap?"}]}\n```',
+          }),
+        },
+      };
+    });
 
     const questions = await generateQuestions({ foundItemId: "f1" });
     expect(questions).toHaveLength(3);
+    expect(questions[0].text).toBe("What engraving is on the back?");
     expect(questions[0].text).not.toContain("MK2026");
   });
 
@@ -125,21 +128,23 @@ describe("Auth, Ownership & Verification Agent Tests", () => {
       }),
     });
 
-    GoogleGenAI.mockImplementation(() => ({
-      models: {
-        generateContent: vi.fn().mockResolvedValue({
-          text: JSON.stringify({
-            perQuestion: [
-              { pass: true, reason: "Matches SecretCode99" },
-              { pass: true, reason: "Matches mark location" },
-              { pass: false, reason: "Color slightly off" },
-            ],
-            passed: true,
-            confidence: 0.88,
+    GoogleGenAI.mockImplementation(function () {
+      return {
+        models: {
+          generateContent: vi.fn().mockResolvedValue({
+            text: JSON.stringify({
+              perQuestion: [
+                { pass: true, reason: "Matches SecretCode99" },
+                { pass: true, reason: "Matches mark location" },
+                { pass: false, reason: "Color slightly off" },
+              ],
+              passed: true,
+              confidence: 0.88,
+            }),
           }),
-        }),
-      },
-    }));
+        },
+      };
+    });
 
     const result = await gradeAnswers({ foundItemId: "f1" }, [
       { id: "q1", question: "Q1", answer: "SecretCode99" },
@@ -156,21 +161,23 @@ describe("Auth, Ownership & Verification Agent Tests", () => {
       select: vi.fn().mockResolvedValue({ _id: "f1", privateDetails: "Sticker" }),
     });
 
-    GoogleGenAI.mockImplementation(() => ({
-      models: {
-        generateContent: vi.fn().mockResolvedValue({
-          text: JSON.stringify({
-            perQuestion: [
-              { pass: true, reason: "Correct" },
-              { pass: false, reason: "Wrong" },
-              { pass: false, reason: "Wrong" },
-            ],
-            passed: true,
-            confidence: 0.4,
+    GoogleGenAI.mockImplementation(function () {
+      return {
+        models: {
+          generateContent: vi.fn().mockResolvedValue({
+            text: JSON.stringify({
+              perQuestion: [
+                { pass: true, reason: "Correct" },
+                { pass: false, reason: "Wrong" },
+                { pass: false, reason: "Wrong" },
+              ],
+              passed: true,
+              confidence: 0.4,
+            }),
           }),
-        }),
-      },
-    }));
+        },
+      };
+    });
 
     const result = await gradeAnswers({ foundItemId: "f1" }, [
       { id: "q1", question: "Q1", answer: "A1" },
@@ -224,21 +231,23 @@ describe("Auth, Ownership & Verification Agent Tests", () => {
     const notifSpy = vi.spyOn(Notification, "findOneAndUpdate").mockResolvedValue({});
     vi.spyOn(AgentLog, "create").mockResolvedValue({});
 
-    GoogleGenAI.mockImplementation(() => ({
-      models: {
-        generateContent: vi.fn().mockResolvedValue({
-          text: JSON.stringify({
-            perQuestion: [
-              { pass: true, reason: "Matches" },
-              { pass: true, reason: "Matches" },
-              { pass: true, reason: "Matches" },
-            ],
-            passed: true,
-            confidence: 0.95,
+    GoogleGenAI.mockImplementation(function () {
+      return {
+        models: {
+          generateContent: vi.fn().mockResolvedValue({
+            text: JSON.stringify({
+              perQuestion: [
+                { pass: true, reason: "Matches" },
+                { pass: true, reason: "Matches" },
+                { pass: true, reason: "Matches" },
+              ],
+              passed: true,
+              confidence: 0.95,
+            }),
           }),
-        }),
-      },
-    }));
+        },
+      };
+    });
 
     const req = {
       params: { id: matchId },
@@ -293,21 +302,23 @@ describe("Auth, Ownership & Verification Agent Tests", () => {
     });
     vi.spyOn(AgentLog, "create").mockResolvedValue({});
 
-    GoogleGenAI.mockImplementation(() => ({
-      models: {
-        generateContent: vi.fn().mockResolvedValue({
-          text: JSON.stringify({
-            perQuestion: [
-              { pass: false, reason: "Wrong" },
-              { pass: false, reason: "Wrong" },
-              { pass: false, reason: "Wrong" },
-            ],
-            passed: false,
-            confidence: 0.1,
+    GoogleGenAI.mockImplementation(function () {
+      return {
+        models: {
+          generateContent: vi.fn().mockResolvedValue({
+            text: JSON.stringify({
+              perQuestion: [
+                { pass: false, reason: "Wrong" },
+                { pass: false, reason: "Wrong" },
+                { pass: false, reason: "Wrong" },
+              ],
+              passed: false,
+              confidence: 0.1,
+            }),
           }),
-        }),
-      },
-    }));
+        },
+      };
+    });
 
     const req = {
       params: { id: matchId },

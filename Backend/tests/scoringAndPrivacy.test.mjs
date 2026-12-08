@@ -174,13 +174,15 @@ describe("Matching Scoring & Privacy Unit Tests", () => {
 
   it("8. findMatches upserts Match with no duplicates on repeated calls", async () => {
     process.env.GEMINI_API_KEY = "mock-key";
-    GoogleGenAI.mockImplementation(() => ({
-      models: {
-        generateContent: vi.fn().mockResolvedValue({
-          text: '{"sameItem":true,"confidence":0.9,"evidence":"Same laptop","differences":[]}',
-        }),
-      },
-    }));
+    GoogleGenAI.mockImplementation(function () {
+      return {
+        models: {
+          generateContent: vi.fn().mockResolvedValue({
+            text: '{"sameItem":true,"confidence":0.9,"evidence":"Same laptop","differences":[]}',
+          }),
+        },
+      };
+    });
 
     const source = {
       _id: "lost-1",

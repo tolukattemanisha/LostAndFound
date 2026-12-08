@@ -9,6 +9,12 @@ export const stripCodeFences = (rawText) => {
   return match ? match[1].trim() : trimmed;
 };
 
+const COMMON_WORDS = new Set([
+  "back", "front", "side", "left", "right", "under", "near", "inside", "outside",
+  "with", "from", "have", "that", "this", "there", "black", "white", "blue",
+  "green", "gold", "silver", "engraved", "sticker", "scratch", "label", "mark",
+]);
+
 export const sanitizePublicText = (text, items = []) => {
   let out = String(text || "").trim();
   if (!out) return "";
@@ -17,15 +23,34 @@ export const sanitizePublicText = (text, items = []) => {
   out = out.replace(/\b\d[\d\s-]{4,}\d\b/g, "[redacted]");
 
   for (const item of items) {
-    const secrets = [
-      String(item?.aiAttributes?.visibleText || "").trim(),
-      String(item?.privateDetails || "").trim(),
+    const contactSecrets = [
       String(item?.contactPhone || "").trim(),
       String(item?.contactName || "").trim(),
     ].filter(Boolean);
 
-    for (const secret of secrets) {
-      const tokens = secret.split(/[\s,;:/|]+/).filter((t) => t.length >= 4);
+    for (const secret of contactSecrets) {
+      const tokens = secret.split(/[\s,;:/|]+/).filter((t) => t.length >= 3);
+      for (const tok of tokens) {
+        const escaped = tok.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+        out = out.replace(new RegExp(`\\b${escaped}\\b`, "gi"), "[redacted]");
+      }
+    }
+
+    const aiSecrets = [
+      String(item?.aiAttributes?.visibleText || "").trim(),
+      String(item?.privateDetails || "").trim(),
+    ].filter(Boolean);
+
+    for (const secret of aiSecrets) {
+      if (secret.length >= 6) {
+        const escapedFull = secret.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+        out = out.replace(new RegExp(escapedFull, "gi"), "[redacted]");
+      }
+      const tokens = secret.split(/[\s,;:/|]+/).filter((t) => {
+        if (t.length < 4) return false;
+        if (COMMON_WORDS.has(t.toLowerCase())) return false;
+        return /\d/.test(t) || t.length >= 5;
+      });
       for (const tok of tokens) {
         const escaped = tok.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
         out = out.replace(new RegExp(`\\b${escaped}\\b`, "gi"), "[redacted]");
