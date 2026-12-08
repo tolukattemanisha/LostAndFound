@@ -81,6 +81,11 @@ const itemSchema = new mongoose.Schema({
     select: false
   },
 
+  lastMatchedAt: {
+    type: Date,
+    default: null
+  },
+
   contactName: {
     type: String,
     default: ""

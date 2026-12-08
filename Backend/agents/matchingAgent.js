@@ -14,6 +14,28 @@ const STOPWORDS = new Set([
   "found", "lost", "are", "was", "were", "has", "have", "into", "onto",
 ]);
 
+const sanitizePublicText = (text, items = []) => {
+  let out = String(text || "").trim();
+  if (!out) return "";
+
+  // Strip phone/ID-like digit runs (6+ digits) and emails
+  out = out.replace(/\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/gi, "[redacted]");
+  out = out.replace(/\b\d[\d\s-]{4,}\d\b/g, "[redacted]");
+
+  // Strip any verbatim visibleText tokens >= 4 chars
+  for (const item of items) {
+    const vt = String(item?.aiAttributes?.visibleText || "").trim();
+    if (!vt) continue;
+    const tokens = vt.split(/[\s,;:/|]+/).filter((t) => t.length >= 4);
+    for (const tok of tokens) {
+      const escaped = tok.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      out = out.replace(new RegExp(`\\b${escaped}\\b`, "gi"), "[redacted-text]");
+    }
+  }
+
+  return out;
+};
+
 const imageVerdictSchema = z.object({
   sameItem: z.preprocess((v) => Boolean(v), z.boolean()),
   confidence: z.preprocess(
@@ -27,12 +49,17 @@ const imageVerdictSchema = z.object({
     (v) => (v == null ? "" : String(v)),
     z.string()
   ),
+  differences: z.preprocess(
+    (v) => (Array.isArray(v) ? v.map((d) => String(d ?? "").trim()).filter(Boolean) : []),
+    z.array(z.string())
+  ),
 });
 
 const FALLBACK_IMAGE_VERDICT = {
   sameItem: false,
   confidence: 0,
   evidence: "Image comparison unavailable",
+  differences: [],
 };
 
 const MIME_BY_EXT = {
@@ -126,7 +153,14 @@ const computeLocalScore = (source, candidate) => {
   const attributesScore = Math.min(25, brandScore + colorScore + featureScore + visibleTextScore);
 
   // Embedding cosine (25)
-  const cos = Math.max(0, cosineSimilarity(source.embedding, candidate.embedding));
+  const hasBothEmbeddings =
+    Array.isArray(source.embedding) &&
+    source.embedding.length > 0 &&
+    Array.isArray(candidate.embedding) &&
+    candidate.embedding.length > 0;
+  const cos = hasBothEmbeddings
+    ? Math.max(0, cosineSimilarity(source.embedding, candidate.embedding))
+    : 0;
   const embeddingScore = Math.round(cos * 25);
 
   // Text keywords (10)
@@ -167,6 +201,7 @@ const computeLocalScore = (source, candidate) => {
 
   return {
     localScore: total,
+    hasBothEmbeddings,
     brandMismatch,
     breakdown: {
       category: categoryScore,
@@ -221,9 +256,10 @@ const loadImageInlineData = async (imagePathOrUrl) => {
 };
 
 const COMPARE_IMAGES_PROMPT = `Are these the same physical item? Compare brand, colour, shape, logos, text, damage.
-Do not quote sensitive personal ID numbers verbatim in evidence.
+Do NOT include any ID numbers, personal names, phone numbers, or verbatim visible text in evidence or differences.
+If they differ in logo, dial detail, strap, colour, or damage, set sameItem to false and list concise visual differences.
 Return only JSON matching this exact shape (no markdown fences):
-{"sameItem": boolean, "confidence": 0.0, "evidence": "one concise sentence"}`;
+{"sameItem": boolean, "confidence": 0.0, "evidence": "one concise sentence", "differences": ["array of visual differences or empty"]}`;
 
 const compareItemImages = async (itemA, itemB) => {
   const apiKey = process.env.GEMINI_API_KEY?.trim();
@@ -241,6 +277,7 @@ const compareItemImages = async (itemA, itemB) => {
       sameItem: false,
       confidence: 0,
       evidence: "One or both item images were unavailable for visual comparison.",
+      differences: [],
     };
   }
 
@@ -251,14 +288,25 @@ const compareItemImages = async (itemA, itemB) => {
       contents: [imgA, imgB, COMPARE_IMAGES_PROMPT],
     });
 
-    const cleaned = stripCodeFences(response?.text ?? "");
+    const rawText = response?.text ?? "";
+    console.log("[MatchingAgent] Raw Gemini image comparison:", rawText);
+    const cleaned = stripCodeFences(rawText);
     const parsed = JSON.parse(cleaned);
     const validated = imageVerdictSchema.safeParse(parsed);
 
     if (!validated.success) {
+      console.error("[MatchingAgent] Image comparison Zod failed:", validated.error.flatten());
       return { ...FALLBACK_IMAGE_VERDICT };
     }
-    return validated.data;
+
+    return {
+      sameItem: validated.data.sameItem,
+      confidence: validated.data.confidence,
+      evidence: sanitizePublicText(validated.data.evidence, [itemA, itemB]),
+      differences: validated.data.differences
+        .map((d) => sanitizePublicText(d, [itemA, itemB]))
+        .filter(Boolean),
+    };
   } catch (error) {
     console.error("[MatchingAgent] Image comparison failed:", error?.message || error);
     return { ...FALLBACK_IMAGE_VERDICT };
@@ -269,8 +317,18 @@ export const findMatches = async (itemOrId) => {
   const itemId = itemOrId?._id || itemOrId;
   const source = await Item.findById(itemId).select("+embedding +embeddingText");
 
-  if (!source || source.status !== "open") {
-    return { candidatesCount: 0, shortlistedCount: 0, matches: [], newMatches: [] };
+  if (!source || (source.status && source.status !== "open")) {
+    console.log(
+      `[MatchingAgent] Skip item ${itemId}: found=${Boolean(source)} status=${source?.status}`
+    );
+    return {
+      candidatesCount: 0,
+      comparedCount: 0,
+      bestScore: 0,
+      shortlistedCount: 0,
+      matches: [],
+      newMatches: [],
+    };
   }
 
   if (!Array.isArray(source.embedding) || source.embedding.length === 0) {
@@ -278,23 +336,48 @@ export const findMatches = async (itemOrId) => {
     source.embedding = embedded.embedding || [];
   }
 
+  console.log(
+    `[MatchingAgent] Source ${source._id} ("${source.title}") | type=${source.type} | status=${source.status || "open(unset)"} | owner=${source.ownerId} | cat=${source.aiAttributes?.category || "other"} | embedding=${Boolean(source.embedding?.length)}`
+  );
+
   const oppositeType = source.type === "lost" ? "found" : "lost";
   const cutoff = new Date(Date.now() - THIRTY_DAYS_MS);
 
-  const rawCandidates = await Item.find({
+  const totalPool = await Item.countDocuments({});
+  const allOpposite = await Item.find({
     type: oppositeType,
-    status: "open",
-    ownerId: { $ne: source.ownerId },
-    $or: [{ date: { $gte: cutoff } }, { createdAt: { $gte: cutoff } }],
   }).select("+embedding +embeddingText");
 
-  const catA = norm(source.aiAttributes?.category) || "other";
-  const eligibleCandidates = rawCandidates.filter((cand) => {
-    const catB = norm(cand.aiAttributes?.category) || "other";
-    return catA === catB || catA === "other" || catB === "other";
-  });
+  const diffOwnerPool = allOpposite.filter(
+    (cand) => String(cand.ownerId) !== String(source.ownerId)
+  );
+  const openPool = diffOwnerPool.filter(
+    (cand) => (cand.status || "open") === "open"
+  );
+  const eligibleCandidates = [];
 
-  // Ensure candidates have embeddings cached
+  for (const cand of allOpposite) {
+    const reasons = [];
+    const candStatus = cand.status || "open";
+    if (String(cand.ownerId) === String(source.ownerId)) reasons.push("same_owner");
+    if (candStatus !== "open") reasons.push(`status=${cand.status}`);
+    const dt = new Date(cand.date || cand.createdAt);
+    if (dt < cutoff) reasons.push(`date_outside_30d=${dt.toISOString()}`);
+
+    const included = reasons.length === 0;
+    console.log(
+      `[MatchingAgent] Candidate ${cand._id} ("${cand.title}") | type=${cand.type} | status=${cand.status || "unset"} | owner=${cand.ownerId} | cat=${cand.aiAttributes?.category || "other"} | embedding=${Boolean(cand.embedding?.length)} | ${included ? "INCLUDED" : `EXCLUDED(${reasons.join(", ")})`}`
+    );
+    if (included) {
+      eligibleCandidates.push(cand);
+    }
+  }
+
+  console.log(
+    `[MatchingAgent] Funnel: Pool ${totalPool} → opposite type ${allOpposite.length} → different owner ${diffOwnerPool.length} → status open ${openPool.length} → date window ${eligibleCandidates.length}`
+  );
+
+  // Generate missing embeddings on eligible candidates before scoring
   for (const cand of eligibleCandidates) {
     if (!Array.isArray(cand.embedding) || cand.embedding.length === 0) {
       const embedded = await ensureItemEmbedding(cand);
@@ -302,23 +385,37 @@ export const findMatches = async (itemOrId) => {
     }
   }
 
-  const scored = eligibleCandidates
+  const scoredAll = eligibleCandidates
     .map((cand) => ({
       candidate: cand,
       ...computeLocalScore(source, cand),
     }))
-    .filter((entry) => entry.localScore > 40)
-    .sort((a, b) => b.localScore - a.localScore)
+    .sort((a, b) => b.localScore - a.localScore);
+
+  for (const entry of scoredAll) {
+    console.log(
+      `[MatchingAgent] LocalScore for "${entry.candidate.title}" (${entry.candidate._id}): ${entry.localScore}/100 | breakdown=${JSON.stringify(entry.breakdown)} | bothEmbeddings=${entry.hasBothEmbeddings}`
+    );
+  }
+
+  const shortlisted = scoredAll
+    .filter((entry) => {
+      const threshold = entry.hasBothEmbeddings ? 40 : 25;
+      return entry.localScore > threshold;
+    })
     .slice(0, 3);
 
   const matches = [];
   const newMatches = [];
 
-  for (const entry of scored) {
+  for (const entry of shortlisted) {
     const { candidate, localScore, brandMismatch, breakdown } = entry;
     const imageVerdict = await compareItemImages(source, candidate);
 
     let finalScore = Math.round(0.6 * localScore + 0.4 * (imageVerdict.confidence * 100));
+    if (!imageVerdict.sameItem) {
+      finalScore = Math.min(finalScore, 74);
+    }
     if (brandMismatch) {
       finalScore = Math.min(finalScore, 40);
     }
@@ -330,6 +427,9 @@ export const findMatches = async (itemOrId) => {
       `Local score ${localScore}/100`,
       `visual match ${Math.round(imageVerdict.confidence * 100)}%`,
     ];
+    if (!imageVerdict.sameItem) {
+      reasonParts.push("capped at 74 because visual comparison flagged differences");
+    }
     if (brandMismatch) {
       reasonParts.push("capped at 40 due to brand mismatch");
     }
@@ -362,9 +462,20 @@ export const findMatches = async (itemOrId) => {
     }
   }
 
+  await Item.updateOne(
+    { _id: source._id },
+    { $set: { lastMatchedAt: new Date() } }
+  );
+
+  const bestScore = matches.length > 0
+    ? Math.max(...matches.map((m) => m.score))
+    : (scoredAll[0]?.localScore || 0);
+
   return {
     candidatesCount: eligibleCandidates.length,
-    shortlistedCount: scored.length,
+    comparedCount: eligibleCandidates.length,
+    bestScore,
+    shortlistedCount: shortlisted.length,
     matches,
     newMatches,
   };

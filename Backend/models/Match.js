@@ -32,7 +32,8 @@ const matchSchema = new mongoose.Schema({
   imageVerdict: {
     sameItem: { type: Boolean, default: false },
     confidence: { type: Number, min: 0, max: 1, default: 0 },
-    evidence: { type: String, default: "" }
+    evidence: { type: String, default: "" },
+    differences: { type: [String], default: [] }
   },
   status: {
     type: String,

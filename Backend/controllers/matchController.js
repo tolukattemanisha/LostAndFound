@@ -28,6 +28,60 @@ const formatSideForRequester = (itemDoc, requesterId) => {
   };
 };
 
+const normStr = (v) => String(v || "").trim().toLowerCase();
+
+const computeSharedAttributes = (lostItem, foundItem) => {
+  if (!lostItem || !foundItem) return [];
+  const a = lostItem.aiAttributes || {};
+  const b = foundItem.aiAttributes || {};
+  const shared = [];
+
+  const catA = normStr(a.category);
+  const catB = normStr(b.category);
+  if (catA && catA === catB) {
+    shared.push(`Category: ${catA}`);
+  }
+
+  const subA = normStr(a.subcategory);
+  const subB = normStr(b.subcategory);
+  if (subA && subA === subB) {
+    shared.push(`Subcategory: ${subA}`);
+  }
+
+  const brandA = normStr(a.brand);
+  const brandB = normStr(b.brand);
+  if (brandA && brandB && (brandA === brandB || brandA.includes(brandB) || brandB.includes(brandA))) {
+    shared.push(`Brand: ${a.brand}`);
+  }
+
+  const colorsA = new Set((a.colors || []).map(normStr).filter(Boolean));
+  const sharedColors = (b.colors || []).map(normStr).filter((c) => colorsA.has(c));
+  if (sharedColors.length > 0) {
+    shared.push(`Colors: ${Array.from(new Set(sharedColors)).join(", ")}`);
+  }
+
+  const matA = normStr(a.material);
+  const matB = normStr(b.material);
+  if (matA && matA === matB) {
+    shared.push(`Material: ${matA}`);
+  }
+
+  return shared;
+};
+
+const formatMatchForRequester = (m, requesterId) => ({
+  _id: m._id,
+  score: m.score,
+  breakdown: m.breakdown,
+  sharedAttributes: computeSharedAttributes(m.lostItemId, m.foundItemId),
+  reason: m.reason,
+  imageVerdict: m.imageVerdict,
+  status: m.status,
+  createdAt: m.createdAt,
+  lostItem: formatSideForRequester(m.lostItemId, requesterId),
+  foundItem: formatSideForRequester(m.foundItemId, requesterId),
+});
+
 // GET /api/matches/mine
 export const getMyMatches = async (req, res) => {
   try {
@@ -49,17 +103,7 @@ export const getMyMatches = async (req, res) => {
       .populate("foundItemId")
       .sort({ score: -1, createdAt: -1 });
 
-    const sanitized = matches.map((m) => ({
-      _id: m._id,
-      score: m.score,
-      breakdown: m.breakdown,
-      reason: m.reason,
-      imageVerdict: m.imageVerdict,
-      status: m.status,
-      createdAt: m.createdAt,
-      lostItem: formatSideForRequester(m.lostItemId, userId),
-      foundItem: formatSideForRequester(m.foundItemId, userId),
-    }));
+    const sanitized = matches.map((m) => formatMatchForRequester(m, userId));
 
     return res.status(200).json(sanitized);
   } catch (error) {
@@ -179,6 +223,44 @@ export const reprocessItem = async (req, res) => {
       message: "Reprocess complete",
       item: updatedItem ? { ...updatedItem.toObject(), isOwner: true } : null,
       agentLogs,
+    });
+  } catch (error) {
+    return res.status(500).json({ message: error.message });
+  }
+};
+
+// POST /api/items/:id/find-matches (owner only)
+export const findMatchesForItem = async (req, res) => {
+  try {
+    const item = await Item.findById(req.params.id);
+    if (!item) {
+      return res.status(404).json({ message: "Item not found" });
+    }
+    if (item.ownerId.toString() !== req.authUser.id) {
+      return res.status(403).json({ message: "Not authorized" });
+    }
+
+    const result = await runPipeline(item._id);
+    const comparedCount = result?.comparedCount ?? 0;
+    const bestScore = result?.bestScore ?? 0;
+
+    const field = item.type === "lost" ? "lostItemId" : "foundItemId";
+    const populatedMatches = await Match.find({ [field]: item._id })
+      .populate("lostItemId")
+      .populate("foundItemId")
+      .sort({ score: -1, createdAt: -1 });
+
+    const sanitizedMatches = populatedMatches.map((m) =>
+      formatMatchForRequester(m, req.authUser.id)
+    );
+
+    return res.status(200).json({
+      itemId: item._id,
+      title: item.title,
+      oppositeType: item.type === "lost" ? "found" : "lost",
+      comparedCount,
+      bestScore,
+      matches: sanitizedMatches,
     });
   } catch (error) {
     return res.status(500).json({ message: error.message });
