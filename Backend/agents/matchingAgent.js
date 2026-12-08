@@ -5,6 +5,7 @@ import { z } from "zod";
 import Item from "../models/Item.js";
 import Match from "../models/Match.js";
 import { UPLOADS_DIR } from "../uploads/upload.js";
+import { sanitizePublicText, stripCodeFences } from "../utils/privacy.js";
 import { ensureItemEmbedding } from "./embeddingService.js";
 
 const COMPARE_MODEL = "gemini-2.5-flash";
@@ -13,28 +14,6 @@ const STOPWORDS = new Set([
   "the", "and", "for", "with", "this", "that", "from", "near", "item",
   "found", "lost", "are", "was", "were", "has", "have", "into", "onto",
 ]);
-
-const sanitizePublicText = (text, items = []) => {
-  let out = String(text || "").trim();
-  if (!out) return "";
-
-  // Strip phone/ID-like digit runs (6+ digits) and emails
-  out = out.replace(/\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/gi, "[redacted]");
-  out = out.replace(/\b\d[\d\s-]{4,}\d\b/g, "[redacted]");
-
-  // Strip any verbatim visibleText tokens >= 4 chars
-  for (const item of items) {
-    const vt = String(item?.aiAttributes?.visibleText || "").trim();
-    if (!vt) continue;
-    const tokens = vt.split(/[\s,;:/|]+/).filter((t) => t.length >= 4);
-    for (const tok of tokens) {
-      const escaped = tok.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-      out = out.replace(new RegExp(`\\b${escaped}\\b`, "gi"), "[redacted-text]");
-    }
-  }
-
-  return out;
-};
 
 const imageVerdictSchema = z.object({
   sameItem: z.preprocess((v) => Boolean(v), z.boolean()),
@@ -85,7 +64,7 @@ const diceSimilarity = (setA, setB) => {
   return (2 * shared) / (setA.size + setB.size);
 };
 
-const cosineSimilarity = (a, b) => {
+export const cosineSimilarity = (a, b) => {
   if (!Array.isArray(a) || !Array.isArray(b) || !a.length || a.length !== b.length) {
     return 0;
   }
@@ -113,7 +92,7 @@ const toUtcDayStart = (d) => {
   return Date.UTC(dt.getUTCFullYear(), dt.getUTCMonth(), dt.getUTCDate());
 };
 
-const computeLocalScore = (source, candidate) => {
+export const computeLocalScore = (source, candidate) => {
   const catA = norm(source.aiAttributes?.category) || "other";
   const catB = norm(candidate.aiAttributes?.category) || "other";
 
@@ -131,12 +110,12 @@ const computeLocalScore = (source, candidate) => {
   const attrB = candidate.aiAttributes || {};
   const brandA = norm(attrA.brand);
   const brandB = norm(attrB.brand);
-  const brandMismatch = Boolean(brandA && brandB && brandA !== brandB);
+  const brandMatch = Boolean(
+    brandA && brandB && (brandA === brandB || brandA.includes(brandB) || brandB.includes(brandA))
+  );
+  const brandMismatch = Boolean(brandA && brandB && !brandMatch);
 
-  let brandScore = 0;
-  if (brandA && brandB && (brandA === brandB || brandA.includes(brandB) || brandB.includes(brandA))) {
-    brandScore = 8;
-  }
+  const brandScore = brandMatch ? 8 : 0;
 
   const colorsA = new Set((attrA.colors || []).map(norm).filter(Boolean));
   const colorsB = new Set((attrB.colors || []).map(norm).filter(Boolean));
@@ -214,10 +193,17 @@ const computeLocalScore = (source, candidate) => {
   };
 };
 
-const stripCodeFences = (rawText) => {
-  const trimmed = String(rawText || "").trim();
-  const match = trimmed.match(/^```(?:json)?\s*([\s\S]*?)\s*```$/i);
-  return match ? match[1].trim() : trimmed;
+export const computeFinalScore = ({ localScore, imageVerdict, brandMismatch }) => {
+  let finalScore = Math.round(
+    0.6 * localScore + 0.4 * ((imageVerdict?.confidence ?? 0) * 100)
+  );
+  if (!imageVerdict?.sameItem) {
+    finalScore = Math.min(finalScore, 74);
+  }
+  if (brandMismatch) {
+    finalScore = Math.min(finalScore, 40);
+  }
+  return finalScore;
 };
 
 const loadImageInlineData = async (imagePathOrUrl) => {
@@ -313,6 +299,14 @@ const compareItemImages = async (itemA, itemB) => {
   }
 };
 
+export const selectShortlisted = (scoredAll) =>
+  scoredAll
+    .filter((entry) => {
+      const threshold = entry.hasBothEmbeddings ? 40 : 25;
+      return entry.localScore > threshold;
+    })
+    .slice(0, 3);
+
 export const findMatches = async (itemOrId) => {
   const itemId = itemOrId?._id || itemOrId;
   const source = await Item.findById(itemId).select("+embedding +embeddingText");
@@ -398,12 +392,7 @@ export const findMatches = async (itemOrId) => {
     );
   }
 
-  const shortlisted = scoredAll
-    .filter((entry) => {
-      const threshold = entry.hasBothEmbeddings ? 40 : 25;
-      return entry.localScore > threshold;
-    })
-    .slice(0, 3);
+  const shortlisted = selectShortlisted(scoredAll);
 
   const matches = [];
   const newMatches = [];
@@ -412,13 +401,7 @@ export const findMatches = async (itemOrId) => {
     const { candidate, localScore, brandMismatch, breakdown } = entry;
     const imageVerdict = await compareItemImages(source, candidate);
 
-    let finalScore = Math.round(0.6 * localScore + 0.4 * (imageVerdict.confidence * 100));
-    if (!imageVerdict.sameItem) {
-      finalScore = Math.min(finalScore, 74);
-    }
-    if (brandMismatch) {
-      finalScore = Math.min(finalScore, 40);
-    }
+    const finalScore = computeFinalScore({ localScore, imageVerdict, brandMismatch });
 
     const lostItem = source.type === "lost" ? source : candidate;
     const foundItem = source.type === "found" ? source : candidate;

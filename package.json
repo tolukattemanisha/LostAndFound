@@ -1,0 +1,9 @@
+{
+  "name": "foundera",
+  "private": true,
+  "scripts": {
+    "test": "npm --prefix Backend test",
+    "build:frontend": "npm --prefix Frontend/vite-project run build",
+    "lint:frontend": "npm --prefix Frontend/vite-project run lint"
+  }
+}
