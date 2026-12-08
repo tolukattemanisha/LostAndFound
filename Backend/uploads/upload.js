@@ -1,11 +1,15 @@
 import crypto from "node:crypto"
 import fs from "node:fs"
+import os from "node:os"
 import path from "node:path"
 import { fileURLToPath } from "node:url"
 import multer from "multer"
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
-export const UPLOADS_DIR = path.join(__dirname, "files")
+const IS_SERVERLESS = Boolean(process.env.NETLIFY || process.env.AWS_LAMBDA_FUNCTION_NAME)
+export const UPLOADS_DIR = IS_SERVERLESS
+  ? path.join(os.tmpdir(), "foundera-uploads")
+  : path.join(__dirname, "files")
 fs.mkdirSync(UPLOADS_DIR, { recursive: true })
 
 const ALLOWED_MIME_TYPES = new Set(["image/jpeg", "image/png", "image/webp"])

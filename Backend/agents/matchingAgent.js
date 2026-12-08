@@ -1,10 +1,8 @@
-import fs from "node:fs/promises";
-import path from "node:path";
 import { GoogleGenAI } from "@google/genai";
 import { z } from "zod";
 import Item from "../models/Item.js";
 import Match from "../models/Match.js";
-import { UPLOADS_DIR } from "../uploads/upload.js";
+import { loadImageBytes } from "../utils/imageLoader.js";
 import { sanitizePublicText, stripCodeFences } from "../utils/privacy.js";
 import { ensureItemEmbedding } from "./embeddingService.js";
 
@@ -41,11 +39,21 @@ const FALLBACK_IMAGE_VERDICT = {
   differences: [],
 };
 
-const MIME_BY_EXT = {
-  ".jpg": "image/jpeg",
-  ".jpeg": "image/jpeg",
-  ".png": "image/png",
-  ".webp": "image/webp",
+const loadImageInlineData = async (imagePathOrUrl) => {
+  if (!imagePathOrUrl) return null;
+  try {
+    const loaded = await loadImageBytes(imagePathOrUrl);
+    if (!loaded) return null;
+    return {
+      inlineData: {
+        mimeType: loaded.mimeType,
+        data: loaded.buffer.toString("base64"),
+      },
+    };
+  } catch (error) {
+    console.warn("[MatchingAgent] Could not load image:", error.message);
+    return null;
+  }
 };
 
 const norm = (val) => String(val || "").trim().toLowerCase();
@@ -206,41 +214,6 @@ export const computeFinalScore = ({ localScore, imageVerdict, brandMismatch }) =
   return finalScore;
 };
 
-const loadImageInlineData = async (imagePathOrUrl) => {
-  if (!imagePathOrUrl) return null;
-  try {
-    if (imagePathOrUrl.startsWith("/uploads/")) {
-      const safeFile = path.basename(imagePathOrUrl);
-      const fullPath = path.join(UPLOADS_DIR, safeFile);
-      const buf = await fs.readFile(fullPath);
-      const ext = path.extname(safeFile).toLowerCase();
-      return {
-        inlineData: {
-          mimeType: MIME_BY_EXT[ext] || "image/jpeg",
-          data: buf.toString("base64"),
-        },
-      };
-    }
-
-    if (imagePathOrUrl.startsWith("http://") || imagePathOrUrl.startsWith("https://")) {
-      const res = await fetch(imagePathOrUrl);
-      if (!res.ok) return null;
-      const buf = Buffer.from(await res.arrayBuffer());
-      const contentType = res.headers.get("content-type")?.split(";")[0] || "image/jpeg";
-      return {
-        inlineData: {
-          mimeType: contentType,
-          data: buf.toString("base64"),
-        },
-      };
-    }
-    return null;
-  } catch (error) {
-    console.warn("[MatchingAgent] Could not load image:", error.message);
-    return null;
-  }
-};
-
 const COMPARE_IMAGES_PROMPT = `Are these the same physical item? Compare brand, colour, shape, logos, text, damage.
 Do NOT include any ID numbers, personal names, phone numbers, or verbatim visible text in evidence or differences.
 If they differ in logo, dial detail, strap, colour, or damage, set sameItem to false and list concise visual differences.
@@ -399,12 +372,29 @@ export const findMatches = async (itemOrId) => {
 
   for (const entry of shortlisted) {
     const { candidate, localScore, brandMismatch, breakdown } = entry;
-    const imageVerdict = await compareItemImages(source, candidate);
-
-    const finalScore = computeFinalScore({ localScore, imageVerdict, brandMismatch });
-
     const lostItem = source.type === "lost" ? source : candidate;
     const foundItem = source.type === "found" ? source : candidate;
+
+    const existing = await Match.findOne({
+      lostItemId: lostItem._id,
+      foundItemId: foundItem._id,
+    });
+
+    const lostUpdated = lostItem.updatedAt ? new Date(lostItem.updatedAt).getTime() : 0;
+    const foundUpdated = foundItem.updatedAt ? new Date(foundItem.updatedAt).getTime() : 0;
+    const comparedAt = existing?.imageComparedAt ? new Date(existing.imageComparedAt).getTime() : 0;
+    const canReuseVerdict = Boolean(
+      existing?.imageVerdict &&
+      existing.imageVerdict.evidence &&
+      existing.imageVerdict.evidence !== FALLBACK_IMAGE_VERDICT.evidence &&
+      comparedAt >= Math.max(lostUpdated, foundUpdated)
+    );
+
+    const imageVerdict = canReuseVerdict
+      ? existing.imageVerdict
+      : await compareItemImages(source, candidate);
+
+    const finalScore = computeFinalScore({ localScore, imageVerdict, brandMismatch });
 
     const reasonParts = [
       `Local score ${localScore}/100`,
@@ -417,11 +407,6 @@ export const findMatches = async (itemOrId) => {
       reasonParts.push("capped at 40 due to brand mismatch");
     }
 
-    const existing = await Match.findOne({
-      lostItemId: lostItem._id,
-      foundItemId: foundItem._id,
-    });
-
     const matchDoc = await Match.findOneAndUpdate(
       { lostItemId: lostItem._id, foundItemId: foundItem._id },
       {
@@ -430,6 +415,7 @@ export const findMatches = async (itemOrId) => {
           breakdown,
           reason: `${reasonParts.join("; ")}. ${imageVerdict.evidence || ""}`.trim(),
           imageVerdict,
+          imageComparedAt: canReuseVerdict ? existing.imageComparedAt : new Date(),
         },
         $setOnInsert: {
           status: "pending",

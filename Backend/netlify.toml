@@ -1,0 +1,27 @@
+[build]
+  command = "echo 'Building backend functions'"
+  publish = "public"
+  functions = "netlify/functions"
+
+[functions]
+  node_bundler = "esbuild"
+  external_node_modules = [
+    "@google/genai",
+    "bcryptjs",
+    "cors",
+    "dotenv",
+    "express",
+    "express-rate-limit",
+    "helmet",
+    "jimp",
+    "jsonwebtoken",
+    "mongoose",
+    "multer",
+    "serverless-http",
+    "zod"
+  ]
+
+[[redirects]]
+  from = "/*"
+  to = "/.netlify/functions/api"
+  status = 200

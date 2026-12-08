@@ -114,6 +114,8 @@ const itemSchema = new mongoose.Schema({
 
 }, { timestamps: true })
 
+itemSchema.index({ type: 1, status: 1, createdAt: -1 })
+
 const Item = mongoose.model("Item", itemSchema)
 
 export default Item

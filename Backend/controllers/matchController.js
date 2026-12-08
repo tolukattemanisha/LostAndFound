@@ -101,7 +101,8 @@ export const getMyMatches = async (req, res) => {
     })
       .populate("lostItemId")
       .populate("foundItemId")
-      .sort({ score: -1, createdAt: -1 });
+      .sort({ score: -1, createdAt: -1 })
+      .lean();
 
     const sanitized = matches.map((m) => formatMatchForRequester(m, userId));
 
@@ -126,7 +127,8 @@ export const getMatchesForItem = async (req, res) => {
     const matches = await Match.find({ [field]: item._id })
       .populate("lostItemId")
       .populate("foundItemId")
-      .sort({ score: -1, createdAt: -1 });
+      .sort({ score: -1, createdAt: -1 })
+      .lean();
 
     const sanitized = matches.map((m) => {
       const otherItem = item.type === "lost" ? m.foundItemId : m.lostItemId;
@@ -153,7 +155,8 @@ export const getMyNotifications = async (req, res) => {
   try {
     const notifications = await Notification.find({ userId: req.authUser.id })
       .sort({ createdAt: -1 })
-      .limit(50);
+      .limit(50)
+      .lean();
 
     const unreadCount = notifications.filter((n) => !n.read).length;
 
@@ -194,7 +197,7 @@ export const getItemAgentLog = async (req, res) => {
       return res.status(403).json({ message: "Not authorized" });
     }
 
-    const logs = await AgentLog.find({ itemId: item._id }).sort({ createdAt: 1 });
+    const logs = await AgentLog.find({ itemId: item._id }).sort({ createdAt: 1 }).lean();
     return res.status(200).json(logs);
   } catch (error) {
     return res.status(500).json({ message: error.message });
@@ -248,7 +251,8 @@ export const findMatchesForItem = async (req, res) => {
     const populatedMatches = await Match.find({ [field]: item._id })
       .populate("lostItemId")
       .populate("foundItemId")
-      .sort({ score: -1, createdAt: -1 });
+      .sort({ score: -1, createdAt: -1 })
+      .lean();
 
     const sanitizedMatches = populatedMatches.map((m) =>
       formatMatchForRequester(m, req.authUser.id)

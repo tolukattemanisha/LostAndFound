@@ -1,7 +1,7 @@
-import fs from "node:fs/promises";
-import path from "node:path";
 import { GoogleGenAI } from "@google/genai";
 import { z } from "zod";
+import { loadImageBytes } from "../utils/imageLoader.js";
+import { stripCodeFences } from "../utils/privacy.js";
 
 const stringOrEmpty = z.preprocess(
   (val) => (val === null || val === undefined ? "" : String(val)),
@@ -48,17 +48,14 @@ export const createFallbackAiAttributes = () => ({
   confidence: 0,
 });
 
-const MIME_BY_EXT = {
-  ".jpg": "image/jpeg",
-  ".jpeg": "image/jpeg",
-  ".png": "image/png",
-  ".webp": "image/webp",
-};
+const INTAKE_MODEL = "gemini-2.5-flash";
 
-const stripCodeFences = (rawText) => {
-  const trimmed = rawText.trim();
-  const fenceMatch = trimmed.match(/^```(?:json)?\s*([\s\S]*?)\s*```$/i);
-  return fenceMatch ? fenceMatch[1].trim() : trimmed;
+const loadImageForGemini = async (filePathOrUrl) => {
+  const loaded = await loadImageBytes(filePathOrUrl);
+  if (!loaded) {
+    throw new Error("Empty image source");
+  }
+  return { mimeType: loaded.mimeType, data: loaded.buffer.toString("base64") };
 };
 
 const INTAKE_PROMPT = `Analyze this image of a lost or found campus item.
@@ -77,25 +74,6 @@ Respond with ONLY a valid JSON object (no markdown fences, no extra text) matchi
   "confidence": 0.0
 }
 confidence must be a number between 0 and 1.`;
-
-const INTAKE_MODEL = "gemini-2.5-flash";
-
-const loadImageForGemini = async (filePathOrUrl) => {
-  if (filePathOrUrl.startsWith("http://") || filePathOrUrl.startsWith("https://")) {
-    const res = await fetch(filePathOrUrl);
-    if (!res.ok) {
-      throw new Error(`Image fetch failed (${res.status})`);
-    }
-    const buffer = Buffer.from(await res.arrayBuffer());
-    const mimeType = res.headers.get("content-type")?.split(";")[0] || "image/jpeg";
-    return { mimeType, data: buffer.toString("base64") };
-  }
-
-  const ext = path.extname(filePathOrUrl).toLowerCase();
-  const mimeType = MIME_BY_EXT[ext] || "image/jpeg";
-  const fileBuffer = await fs.readFile(filePathOrUrl);
-  return { mimeType, data: fileBuffer.toString("base64") };
-};
 
 export const analyzeItemImage = async (filePath) => {
   if (!filePath) {

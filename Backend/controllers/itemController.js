@@ -102,11 +102,18 @@ export const createItem = async (req, res) => {
     delete responseItem.embedding
     delete responseItem.embeddingText
 
-    setImmediate(() => {
-      runPipeline(savedItem._id).catch((err) => {
-        console.error("[Orchestrator] Unhandled async error:", err)
+    const isServerless = Boolean(process.env.NETLIFY || process.env.AWS_LAMBDA_FUNCTION_NAME)
+    if (isServerless) {
+      await runPipeline(savedItem._id).catch((err) => {
+        console.error("[Orchestrator] Serverless pipeline error:", err)
       })
-    })
+    } else {
+      setImmediate(() => {
+        runPipeline(savedItem._id).catch((err) => {
+          console.error("[Orchestrator] Unhandled async error:", err)
+        })
+      })
+    }
 
     res.status(201).json(responseItem)
     
@@ -142,9 +149,11 @@ export const getItems = async (req, res) => {
 
     const total = await Item.countDocuments(query)  // total matching items
     const items = await Item.find(query)
+      .select("_id image title description type date locationText reportedAt status aiAttributes.category")
       .sort(sortOption)
       .skip((page - 1) * limit)   // skip previous pages
       .limit(Number(limit))        // only return 6
+      .lean()
 
     res.status(200).json({
       items: items.map(toPublicItemDTO),
@@ -166,7 +175,7 @@ export const getItemThumbnail = async (req, res) => {
       return res.status(404).json({ message: "Thumbnail not found" })
     }
 
-    const { buffer, contentType } = await generateBlurredThumbnailBuffer(item.image)
+    const { buffer, contentType } = await generateBlurredThumbnailBuffer(item.image, item._id)
     res.set("Content-Type", contentType)
     res.set("Cache-Control", "public, max-age=3600")
     return res.status(200).send(buffer)
@@ -264,7 +273,7 @@ export const deleteItem = async (req, res) => {
 
 export const getMyItems = async (req, res) => {
   try {
-    const items = await Item.find({ ownerId : req.authUser.id }).select("+privateDetails")
+    const items = await Item.find({ ownerId : req.authUser.id }).select("+privateDetails").lean()
     res.status(200).json(items)
   } catch (error) {
     res.status(500).json({ message: error.message })

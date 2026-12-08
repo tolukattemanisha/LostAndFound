@@ -35,6 +35,10 @@ const matchSchema = new mongoose.Schema({
     evidence: { type: String, default: "" },
     differences: { type: [String], default: [] }
   },
+  imageComparedAt: {
+    type: Date,
+    default: null
+  },
   status: {
     type: String,
     enum: ["pending", "verified", "dismissed"],

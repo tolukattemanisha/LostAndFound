@@ -2,6 +2,9 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { Jimp, JimpMime } from "jimp";
 import { UPLOADS_DIR } from "../uploads/upload.js";
+import { loadImageBytes } from "./imageLoader.js";
+
+const BLUR_CACHE_DIR = path.join(UPLOADS_DIR, "blurred");
 
 export const stripCodeFences = (rawText) => {
   const trimmed = String(rawText || "").trim();
@@ -168,30 +171,38 @@ const FALLBACK_BLUR_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="240" h
   <text x="50%" y="50%" dominant-baseline="middle" text-anchor="middle" fill="#475569" font-family="sans-serif" font-size="13">Sensitive Thumbnail Hidden</text>
 </svg>`;
 
-export const generateBlurredThumbnailBuffer = async (imagePathOrUrl) => {
+export const generateBlurredThumbnailBuffer = async (imagePathOrUrl, cacheKey = "") => {
   if (!imagePathOrUrl) {
     return { buffer: Buffer.from(FALLBACK_BLUR_SVG), contentType: "image/svg+xml" };
   }
 
+  const safeKey = String(cacheKey || "").replace(/[^a-zA-Z0-9_-]/g, "");
+  const cachePath = safeKey ? path.join(BLUR_CACHE_DIR, `${safeKey}.jpg`) : "";
+
+  if (cachePath) {
+    try {
+      const cached = await fs.readFile(cachePath);
+      return { buffer: cached, contentType: "image/jpeg" };
+    } catch {
+      // cache miss
+    }
+  }
+
   try {
-    let sourceInput;
-    if (imagePathOrUrl.startsWith("/uploads/")) {
-      const safeFile = path.basename(imagePathOrUrl);
-      const localPath = path.join(UPLOADS_DIR, safeFile);
-      sourceInput = await fs.readFile(localPath);
-    } else if (imagePathOrUrl.startsWith("http://") || imagePathOrUrl.startsWith("https://")) {
-      const res = await fetch(imagePathOrUrl);
-      if (!res.ok) {
-        throw new Error(`Upstream fetch failed: ${res.status}`);
-      }
-      sourceInput = Buffer.from(await res.arrayBuffer());
-    } else {
+    const loaded = await loadImageBytes(imagePathOrUrl);
+    if (!loaded) {
       throw new Error("Unsupported image path");
     }
 
-    const img = await Jimp.read(sourceInput);
+    const img = await Jimp.read(loaded.buffer);
     img.resize({ w: 240 }).blur(18);
     const buffer = await img.getBuffer(JimpMime.jpeg);
+
+    if (cachePath) {
+      await fs.mkdir(BLUR_CACHE_DIR, { recursive: true });
+      await fs.writeFile(cachePath, buffer).catch(() => {});
+    }
+
     return { buffer, contentType: "image/jpeg" };
   } catch (error) {
     console.error("Thumbnail blur fallback:", error.message);

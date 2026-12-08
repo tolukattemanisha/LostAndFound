@@ -27,6 +27,7 @@ const notificationSchema = new mongoose.Schema({
 })
 
 notificationSchema.index({ userId: 1, matchId: 1 }, { unique: true })
+notificationSchema.index({ userId: 1, read: 1, createdAt: -1 })
 
 const Notification = mongoose.model("Notification", notificationSchema)
 
