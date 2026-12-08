@@ -1,6 +1,6 @@
 import express from "express"
 import rateLimit from "express-rate-limit"
-import { authenticateToken } from "../middleware.js"
+import { authenticateToken } from "../middleware/auth.js"
 import { uploadSingleImage } from "../uploads/upload.js"
 import {
   createItemSchema,

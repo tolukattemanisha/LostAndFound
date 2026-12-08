@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { authenticateToken } from "../middleware.js";
+import { authenticateToken } from "../middleware/auth.js";
 import { findMatchesForItem } from "../controllers/matchController.js";
 import {
   getVerifiedFinderContact,
