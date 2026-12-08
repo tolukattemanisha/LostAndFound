@@ -443,14 +443,18 @@ const PostItemPage = () => {
           </div>
 
           <div>
-            <label htmlFor="item-private-details" className="block text-sm font-semibold text-gray-700 mb-2">
-              Private Verification Details (hidden from public view)
+            <label htmlFor="item-private-details" className="block text-sm font-semibold text-gray-700 mb-1">
+              Private Verification Details
             </label>
+            <p id="private-details-hint" className="text-xs text-gray-600 mb-2">
+              Add a private detail only the owner would know (not shown publicly).
+            </p>
             <textarea
               id="item-private-details"
+              aria-describedby="private-details-hint"
               value={privateDetails}
               onChange={(e) => setPrivateDetails(e.target.value)}
-              placeholder="Secret details only the owner would know (e.g. wallpaper, serial suffix, contents inside)"
+              placeholder="e.g. wallpaper, serial suffix, sticker inside lid, or contents"
               className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-red-700"
               rows="2"
             />

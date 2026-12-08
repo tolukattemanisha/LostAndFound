@@ -7,6 +7,7 @@ import Navbar from './components/Navbar.jsx'
 import RegisterPage from './pages/RegisterPage.jsx'
 import MyPostsPage from "./pages/MyPostsPage"
 import MatchesPage from "./pages/MatchesPage"
+import VerifyPage from "./pages/VerifyPage"
 import ProtectedRoute from './components/ProtectedRoute.jsx'
 
 const App = () => {
@@ -22,6 +23,7 @@ const App = () => {
             <Route path="/register" element={<RegisterPage />} />
             <Route path="/my-posts" element={<ProtectedRoute><MyPostsPage /></ProtectedRoute>} />
             <Route path="/matches" element={<ProtectedRoute><MatchesPage /></ProtectedRoute>} />
+            <Route path="/verify/:matchId" element={<ProtectedRoute><VerifyPage /></ProtectedRoute>} />
         </Routes>
         </div>
         </BrowserRouter>

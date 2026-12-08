@@ -3,6 +3,39 @@ import path from "node:path";
 import { Jimp, JimpMime } from "jimp";
 import { UPLOADS_DIR } from "../uploads/upload.js";
 
+export const stripCodeFences = (rawText) => {
+  const trimmed = String(rawText || "").trim();
+  const match = trimmed.match(/^```(?:json)?\s*([\s\S]*?)\s*```$/i);
+  return match ? match[1].trim() : trimmed;
+};
+
+export const sanitizePublicText = (text, items = []) => {
+  let out = String(text || "").trim();
+  if (!out) return "";
+
+  out = out.replace(/\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/gi, "[redacted]");
+  out = out.replace(/\b\d[\d\s-]{4,}\d\b/g, "[redacted]");
+
+  for (const item of items) {
+    const secrets = [
+      String(item?.aiAttributes?.visibleText || "").trim(),
+      String(item?.privateDetails || "").trim(),
+      String(item?.contactPhone || "").trim(),
+      String(item?.contactName || "").trim(),
+    ].filter(Boolean);
+
+    for (const secret of secrets) {
+      const tokens = secret.split(/[\s,;:/|]+/).filter((t) => t.length >= 4);
+      for (const tok of tokens) {
+        const escaped = tok.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+        out = out.replace(new RegExp(`\\b${escaped}\\b`, "gi"), "[redacted]");
+      }
+    }
+  }
+
+  return out;
+};
+
 const SENSITIVE_RULES = [
   {
     canonicalCategory: "id card",

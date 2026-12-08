@@ -1,8 +1,10 @@
-import { useEffect, useState } from "react"
+import { useCallback, useEffect, useState } from "react"
 import { Link, useNavigate } from "react-router-dom"
 import { BeatLoader } from "react-spinners"
 import { useAuth } from "../context/AuthContext"
 import { API_BASE_URL, parseJsonSafe, resolveImageUrl } from "../config/api"
+
+const TEN_MINUTES_MS = 10 * 60 * 1000
 
 const getScoreLabel = (score) => {
   if (score >= 75) return "Strong match"
@@ -16,8 +18,112 @@ const MatchesPage = () => {
 
   const [matches, setMatches] = useState([])
   const [notifications, setNotifications] = useState([])
+  const [openItems, setOpenItems] = useState([])
+  const [searchSummaries, setSearchSummaries] = useState([])
   const [isLoading, setIsLoading] = useState(true)
-  const [verifyNoticeId, setVerifyNoticeId] = useState(null)
+  const [isSearching, setIsSearching] = useState(false)
+  const [searchStatusText, setSearchStatusText] = useState("")
+  const [searchError, setSearchError] = useState("")
+
+  const runSearchForItems = useCallback(async (itemsToSearch) => {
+    if (!token) {
+      navigate("/login")
+      return
+    }
+    if (!itemsToSearch || itemsToSearch.length === 0) {
+      setSearchError("You do not have any open items to search.")
+      return
+    }
+
+    setSearchError("")
+    setIsSearching(true)
+    setSearchStatusText(
+      `AI is comparing ${itemsToSearch.length} ${itemsToSearch.length === 1 ? "item" : "items"}...`
+    )
+
+    try {
+      const summaries = []
+      const latestReturnedMatches = []
+
+      for (const item of itemsToSearch) {
+        if (!item?._id) continue
+        const res = await fetch(`${API_BASE_URL}/api/items/${item._id}/find-matches`, {
+          method: "POST",
+          headers: { Authorization: `Bearer ${token}` },
+        })
+        if (res.status === 401 || res.status === 403) {
+          logout()
+          navigate("/login")
+          return
+        }
+        const data = await parseJsonSafe(res)
+        if (!res.ok) {
+          if (res.status === 429) {
+            setSearchError("Too many searches, try again later")
+          } else {
+            setSearchError(
+              data.message || data.error || `Failed to run AI search (HTTP ${res.status})`
+            )
+          }
+          return
+        }
+
+        summaries.push({
+          itemId: data.itemId || item._id,
+          title: data.title || item.title,
+          oppositeType: data.oppositeType || (item.type === "lost" ? "found" : "lost"),
+          comparedCount: Number(data.comparedCount ?? 0),
+          bestScore: Number(data.bestScore ?? 0),
+        })
+
+        if (Array.isArray(data.matches)) {
+          latestReturnedMatches.push(...data.matches)
+        }
+      }
+
+      if (summaries.length > 0) {
+        setSearchSummaries((prev) => {
+          const map = new Map(prev.map((s) => [s.itemId, s]))
+          for (const s of summaries) map.set(s.itemId, s)
+          return Array.from(map.values())
+        })
+      }
+
+      const [matchesRes, notifRes, myItemsRes] = await Promise.all([
+        fetch(`${API_BASE_URL}/api/matches/mine`, {
+          headers: { Authorization: `Bearer ${token}` },
+        }),
+        fetch(`${API_BASE_URL}/api/notifications`, {
+          headers: { Authorization: `Bearer ${token}` },
+        }),
+        fetch(`${API_BASE_URL}/api/items/my-items`, {
+          headers: { Authorization: `Bearer ${token}` },
+        }),
+      ])
+
+      const matchesData = await parseJsonSafe(matchesRes)
+      const notifData = await parseJsonSafe(notifRes)
+      const myItemsData = await parseJsonSafe(myItemsRes)
+
+      if (Array.isArray(matchesData)) {
+        setMatches(matchesData)
+      } else if (latestReturnedMatches.length > 0) {
+        setMatches(latestReturnedMatches)
+      }
+      if (Array.isArray(notifData?.notifications)) setNotifications(notifData.notifications)
+      if (Array.isArray(myItemsData)) {
+        setOpenItems(myItemsData.filter((i) => !i.status || i.status === "open"))
+      }
+
+      window.dispatchEvent(new Event("notifications-updated"))
+    } catch (err) {
+      console.error(err)
+      setSearchError("Could not reach the server to run AI search.")
+    } finally {
+      setIsSearching(false)
+      setSearchStatusText("")
+    }
+  }, [token, logout, navigate])
 
   useEffect(() => {
     if (!token) {
@@ -27,16 +133,26 @@ const MatchesPage = () => {
 
     const loadData = async () => {
       try {
-        const [matchesRes, notifRes] = await Promise.all([
+        const [matchesRes, notifRes, myItemsRes] = await Promise.all([
           fetch(`${API_BASE_URL}/api/matches/mine`, {
             headers: { Authorization: `Bearer ${token}` },
           }),
           fetch(`${API_BASE_URL}/api/notifications`, {
             headers: { Authorization: `Bearer ${token}` },
           }),
+          fetch(`${API_BASE_URL}/api/items/my-items`, {
+            headers: { Authorization: `Bearer ${token}` },
+          }),
         ])
 
-        if (matchesRes.status === 401 || matchesRes.status === 403 || notifRes.status === 401 || notifRes.status === 403) {
+        if (
+          matchesRes.status === 401 ||
+          matchesRes.status === 403 ||
+          notifRes.status === 401 ||
+          notifRes.status === 403 ||
+          myItemsRes.status === 401 ||
+          myItemsRes.status === 403
+        ) {
           logout()
           navigate("/login")
           return
@@ -44,18 +160,43 @@ const MatchesPage = () => {
 
         const matchesData = await parseJsonSafe(matchesRes)
         const notifData = await parseJsonSafe(notifRes)
+        const myItemsData = await parseJsonSafe(myItemsRes)
 
-        setMatches(Array.isArray(matchesData) ? matchesData : [])
+        const savedMatches = Array.isArray(matchesData) ? matchesData : []
+        const userItems = Array.isArray(myItemsData) ? myItemsData : []
+        const userOpenItems = userItems.filter((i) => !i.status || i.status === "open")
+
+        setMatches(savedMatches)
         setNotifications(Array.isArray(notifData?.notifications) ? notifData.notifications : [])
+        setOpenItems(userOpenItems)
+        setIsLoading(false)
+
+        const matchedItemIds = new Set()
+        for (const m of savedMatches) {
+          if (m.lostItem?._id) matchedItemIds.add(String(m.lostItem._id))
+          if (m.foundItem?._id) matchedItemIds.add(String(m.foundItem._id))
+        }
+
+        const now = Date.now()
+        const needsSearch = userOpenItems.filter((item) => {
+          const hasMatch = matchedItemIds.has(String(item._id))
+          const lastSearched = item.lastMatchedAt ? new Date(item.lastMatchedAt).getTime() : 0
+          const stale = !lastSearched || now - lastSearched > TEN_MINUTES_MS
+          return !hasMatch || stale
+        })
+
+        if (needsSearch.length > 0) {
+          await runSearchForItems(needsSearch)
+        }
       } catch (err) {
         console.error(err)
-      } finally {
+        setSearchError("Failed to load matches from the server.")
         setIsLoading(false)
       }
     }
 
     loadData()
-  }, [token, logout, navigate])
+  }, [token, logout, navigate, runSearchForItems])
 
   const handleMarkRead = async (notifId) => {
     try {
@@ -87,12 +228,42 @@ const MatchesPage = () => {
   return (
     <div className="min-h-screen bg-[#FAFAFA] pt-24 pb-16 px-4 sm:px-6">
       <div className="max-w-5xl mx-auto space-y-8">
-        <div>
-          <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-red-600 mb-1">
-            AI Matching
-          </p>
-          <h1 className="text-3xl font-bold text-gray-900">Your Matches</h1>
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-red-600 mb-1">
+              AI Matching
+            </p>
+            <h1 className="text-3xl font-bold text-gray-900">Your Matches</h1>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => runSearchForItems(openItems)}
+            disabled={isSearching}
+            className="px-5 py-2.5 rounded-full text-xs font-semibold bg-red-800 text-white hover:bg-red-900 transition disabled:opacity-50"
+          >
+            {isSearching ? "Searching..." : "Run AI search"}
+          </button>
         </div>
+
+        {isSearching && (
+          <div
+            role="status"
+            aria-live="polite"
+            className="bg-red-50 border border-red-200 text-red-800 text-sm font-medium rounded-xl px-4 py-3"
+          >
+            {searchStatusText}
+          </div>
+        )}
+
+        {searchError && (
+          <div
+            role="alert"
+            className="bg-red-100 border border-red-300 text-red-900 text-sm font-medium rounded-xl px-4 py-3"
+          >
+            {searchError}
+          </div>
+        )}
 
         {/* NOTIFICATIONS */}
         {unreadNotifications.length > 0 && (
@@ -120,16 +291,50 @@ const MatchesPage = () => {
           </section>
         )}
 
-        {/* MATCHES LIST */}
+        {/* MATCHES LIST OR DIAGNOSTIC EMPTY STATE */}
         {matches.length === 0 ? (
-          <div className="bg-white rounded-2xl border border-gray-100 p-12 text-center">
-            <p className="text-gray-500 text-sm">No matches found for your items yet.</p>
-          </div>
+          <section aria-labelledby="empty-matches-heading" className="bg-white rounded-2xl border border-gray-100 p-8 space-y-4">
+            <h2 id="empty-matches-heading" className="text-base font-semibold text-gray-900">
+              No strong matches found yet
+            </h2>
+
+            {openItems.length === 0 ? (
+              <p className="text-sm text-gray-600">
+                You do not have any open lost or found items yet. Post an item to start AI matching.
+              </p>
+            ) : searchSummaries.length > 0 ? (
+              <ul className="space-y-2.5">
+                {searchSummaries.map((summary) => (
+                  <li
+                    key={summary.itemId}
+                    className="text-sm text-gray-700 bg-gray-50 border border-gray-100 rounded-xl px-4 py-3"
+                  >
+                    Compared <span className="font-semibold text-gray-900">{summary.title}</span> with{" "}
+                    {summary.comparedCount} {summary.oppositeType} item{summary.comparedCount === 1 ? "" : "s"}.{" "}
+                    Best similarity: <span className="font-semibold">{summary.bestScore}%</span>.{" "}
+                    Nothing above the threshold yet. We&apos;ll notify you when a similar item is posted.
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="text-sm text-gray-600">
+                {isSearching
+                  ? "Comparing your open items against campus listings..."
+                  : `You have ${openItems.length} open item(s). Click "Run AI search" to compare against recent campus listings.`}
+              </p>
+            )}
+          </section>
         ) : (
           <div className="space-y-6">
             {matches.map((match) => {
               const scoreLabel = getScoreLabel(match.score)
               const breakdown = match.breakdown || {}
+              const sharedAttributes = Array.isArray(match.sharedAttributes) ? match.sharedAttributes : []
+              const differences = Array.isArray(match.imageVerdict?.differences)
+                ? match.imageVerdict.differences
+                : []
+              const confidencePct = Math.round((match.imageVerdict?.confidence ?? 0) * 100)
+              const counterpartItem = match.lostItem?.isOwner ? match.foundItem : match.lostItem
 
               return (
                 <article
@@ -142,23 +347,29 @@ const MatchesPage = () => {
                         {match.score}% — {scoreLabel}
                       </span>
                       <p className="text-xs text-gray-500 mt-0.5">
+                        Visual confidence: <span className="font-semibold text-gray-700">{confidencePct}%</span> •{" "}
                         Status: <span className="uppercase font-medium">{match.status}</span>
                       </p>
                     </div>
-                    <button
-                      type="button"
-                      onClick={() => setVerifyNoticeId(match._id)}
-                      className="px-4 py-2 rounded-full text-xs font-semibold bg-red-800 text-white hover:bg-red-900 transition"
-                    >
-                      Verify ownership
-                    </button>
+                    <div className="flex items-center gap-2">
+                      {counterpartItem?._id && (
+                        <Link
+                          to={`/item/${counterpartItem._id}`}
+                          className="px-4 py-2 rounded-full text-xs font-semibold border border-gray-200 text-gray-700 hover:border-red-300 hover:text-red-700 transition"
+                        >
+                          View item details
+                        </Link>
+                      )}
+                      {match.lostItem?.isOwner && (
+                        <Link
+                          to={`/verify/${match._id}`}
+                          className="px-4 py-2 rounded-full text-xs font-semibold bg-red-800 text-white hover:bg-red-900 transition"
+                        >
+                          {match.status === "verified" ? "View finder contact" : "This is mine, verify"}
+                        </Link>
+                      )}
+                    </div>
                   </div>
-
-                  {verifyNoticeId === match._id && (
-                    <p className="text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2" role="status">
-                      Ownership verification flow is coming soon. Please keep your private item details confidential until verified.
-                    </p>
-                  )}
 
                   {/* SIDE-BY-SIDE ITEMS */}
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -202,6 +413,21 @@ const MatchesPage = () => {
                     ))}
                   </div>
 
+                  {/* SHARED ATTRIBUTES */}
+                  {sharedAttributes.length > 0 && (
+                    <div className="flex flex-wrap items-center gap-2 text-xs">
+                      <span className="font-semibold text-gray-700">Shared attributes:</span>
+                      {sharedAttributes.map((attr, idx) => (
+                        <span
+                          key={idx}
+                          className="px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200"
+                        >
+                          {attr}
+                        </span>
+                      ))}
+                    </div>
+                  )}
+
                   {/* SCORE BREAKDOWN */}
                   <div>
                     <h3 className="text-xs font-semibold uppercase tracking-wider text-gray-500 mb-2">
@@ -241,6 +467,18 @@ const MatchesPage = () => {
                       <span className="font-semibold text-gray-900">Visual comparison evidence: </span>
                       {match.imageVerdict?.evidence || match.reason}
                     </p>
+                  )}
+
+                  {/* POSSIBLE DIFFERENCES */}
+                  {differences.length > 0 && (
+                    <div className="bg-amber-50/70 border border-amber-200 rounded-lg px-3.5 py-2.5 text-xs">
+                      <h3 className="font-semibold text-amber-900 mb-1">Possible differences</h3>
+                      <ul className="list-disc list-inside space-y-0.5 text-amber-800">
+                        {differences.map((diff, idx) => (
+                          <li key={idx}>{diff}</li>
+                        ))}
+                      </ul>
+                    </div>
                   )}
                 </article>
               )
