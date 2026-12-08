@@ -1,6 +1,6 @@
 import { useState } from "react"
 import { Link, useNavigate } from "react-router-dom"
-import { useAuth } from "../context/AuthContext"
+import { useAuth } from "../context/useAuth"
 import { API_BASE_URL, parseJsonSafe } from "../config/api"
 
 const LoginPage = () => {
@@ -8,11 +8,14 @@ const LoginPage = () => {
   const { login } = useAuth()
   const [email, setEmail] = useState("")
   const [password, setPassword] = useState("")
+  const [isSubmitting, setIsSubmitting] = useState(false)
   const [error, setError] = useState("")
 
   const handleLogin = async (e) => {
     e.preventDefault()
+    if (isSubmitting) return
     setError("")
+    setIsSubmitting(true)
 
     try {
       const res = await fetch(`${API_BASE_URL}/users/login`, {
@@ -43,7 +46,9 @@ const LoginPage = () => {
 
     } catch (err) {
       console.error(err)
-      setError("Something went wrong")
+      setError("Cannot connect to backend server. Please verify the API URL.")
+    } finally {
+      setIsSubmitting(false)
     }
   }
 
@@ -93,9 +98,10 @@ const LoginPage = () => {
 
           <button
             type="submit"
-            className="w-full py-2.5 rounded-lg text-sm font-medium bg-red-900 text-white hover:bg-red-800 transition-all duration-200"
+            disabled={isSubmitting}
+            className="w-full py-2.5 rounded-lg text-sm font-medium bg-red-900 text-white hover:bg-red-800 transition-all duration-200 disabled:opacity-50"
           >
-            Login
+            {isSubmitting ? "Logging in..." : "Login"}
           </button>
         </form>
 

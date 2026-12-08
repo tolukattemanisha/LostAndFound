@@ -6,7 +6,9 @@ import { fileURLToPath } from "node:url"
 import multer from "multer"
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
-const IS_SERVERLESS = Boolean(process.env.NETLIFY || process.env.AWS_LAMBDA_FUNCTION_NAME)
+const IS_SERVERLESS = Boolean(
+  process.env.VERCEL || process.env.NETLIFY || process.env.AWS_LAMBDA_FUNCTION_NAME
+)
 export const UPLOADS_DIR = IS_SERVERLESS
   ? path.join(os.tmpdir(), "foundera-uploads")
   : path.join(__dirname, "files")

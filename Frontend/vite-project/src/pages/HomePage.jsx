@@ -12,6 +12,7 @@ const HomePage = () => {
   const [currentPage, setCurrentPage] = useState(1)
   const [totalPages, setTotalPages] = useState(1)
   const [isLoading, setIsLoading] = useState(true)
+  const [fetchError, setFetchError] = useState("")
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -40,6 +41,7 @@ const HomePage = () => {
     let cancelled = false
     const getItems = async () => {
       try {
+        setFetchError("")
         const type = filterType === "All" ? "" : filterType
         const params = new URLSearchParams({
           type,
@@ -51,6 +53,10 @@ const HomePage = () => {
         const response = await fetch(`${API_BASE_URL}/api/items?${params.toString()}`)
         const data = await response.json()
         if (cancelled) return
+        if (!response.ok) {
+          setFetchError(data.message || "Failed to load campus items.")
+          return
+        }
 
         const formattedData = (data.items || []).map((each) => ({
           id: each._id,
@@ -73,6 +79,9 @@ const HomePage = () => {
         setTotalPages(Math.max(1, data.totalPages || 1))
       } catch (err) {
         console.error(err)
+        if (!cancelled) {
+          setFetchError("Cannot connect to backend server.")
+        }
       } finally {
         if (!cancelled) setIsLoading(false)
       }
@@ -181,6 +190,11 @@ const HomePage = () => {
       </div>
 
       {/* ITEMS */}
+      {fetchError && (
+        <p role="alert" aria-live="assertive" className="max-w-lg mx-auto mt-8 text-center text-sm text-red-900 bg-red-50 border border-red-200 rounded-xl px-4 py-3">
+          {fetchError}
+        </p>
+      )}
       {isLoading ? (
         <p role="status" aria-live="polite" className="text-center text-gray-700 mt-16">
           Loading campus items...

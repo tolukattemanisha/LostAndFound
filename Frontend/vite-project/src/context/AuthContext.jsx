@@ -1,6 +1,5 @@
-import { createContext, useContext, useState } from "react"
-
-const AuthContext = createContext()
+import { useState } from "react"
+import { AuthContext } from "./useAuth"
 
 const isTokenValid = (token) => {
   if (!token || token === "undefined" || token === "null") return false
@@ -74,9 +73,4 @@ export const AuthProvider = ({ children }) => {
       {children}
     </AuthContext.Provider>
   )
-}
-
-// CUSTOM HOOK
-export const useAuth = () => {
-  return useContext(AuthContext)
 }

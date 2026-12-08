@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react"
 import { useNavigate } from "react-router-dom"
 import { BeatLoader } from "react-spinners"
-import { useAuth } from "../context/AuthContext"
+import { useAuth } from "../context/useAuth"
 import { API_BASE_URL, parseJsonSafe } from "../config/api"
 
 

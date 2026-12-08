@@ -11,7 +11,9 @@ import { UPLOADS_DIR } from "./uploads/upload.js"
 
 dotenv.config({ path: new URL("./.env", import.meta.url) })
 
-const isServerless = Boolean(process.env.NETLIFY || process.env.AWS_LAMBDA_FUNCTION_NAME)
+const isServerless = Boolean(
+  process.env.VERCEL || process.env.NETLIFY || process.env.AWS_LAMBDA_FUNCTION_NAME
+)
 
 if (!isServerless && (!process.env.MONGO_URI || !process.env.JWT_SECRET)) {
   console.error("Missing required environment variables: MONGO_URI and/or JWT_SECRET")
@@ -20,7 +22,7 @@ if (!isServerless && (!process.env.MONGO_URI || !process.env.JWT_SECRET)) {
 
 const allowedOrigins = (process.env.FRONTEND_ORIGIN || "http://localhost:5173")
   .split(",")
-  .map((o) => o.trim())
+  .map((o) => o.trim().replace(/\/+$/, ""))
   .filter(Boolean)
 
 const app = express()
@@ -60,6 +62,15 @@ const connectDB = async () => {
   return connectionPromise
 }
 
+app.use(async (req, res, next) => {
+  try {
+    await connectDB()
+    next()
+  } catch (err) {
+    res.status(500).json({ message: "Database connection failed" })
+  }
+})
+
 app.use("/api", itemRoutes)
 app.use("/users", userRoutes)
 app.use("/uploads", express.static(path.resolve(UPLOADS_DIR)))
@@ -95,3 +106,4 @@ if (isDirectRun) {
 }
 
 export { app, connectDB }
+export default app

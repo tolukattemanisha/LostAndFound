@@ -2,12 +2,12 @@ import { useState, useEffect } from 'react'
 import { useParams, useNavigate, Link } from 'react-router-dom'
 import { BeatLoader } from "react-spinners"
 import {IoArrowBack} from 'react-icons/io5'
-import { useAuth } from '../context/AuthContext'
+import { useAuth } from '../context/useAuth'
 import { API_BASE_URL, parseJsonSafe, resolveImageUrl } from '../config/api'
 
 const ItemDetailsPage = () => {
   const navigate = useNavigate()
-  const {token} = useAuth()
+  const { token, userCurrentData: loggedInUser } = useAuth()
   const [itemDetails, setItemDetails] = useState({})
   const [ownerMatches, setOwnerMatches] = useState([])
   const [agentLogs, setAgentLogs] = useState([])
@@ -16,10 +16,6 @@ const ItemDetailsPage = () => {
   const [isLoading, setIsLoading] = useState(true)
   const [isEditing, setIsEditing] = useState(false)
   const { id } = useParams()
-
-  const raw = localStorage.getItem("loggedInUser")
-  const loggedInUser = raw && raw !== "undefined" ? JSON.parse(raw) : null
-  console.log(loggedInUser)
 
   // edit form states
   const [title, setTitle] = useState("")
@@ -98,7 +94,7 @@ const ItemDetailsPage = () => {
       setIsLoading(false)
     }
     getItems()
-  }, [id, token])
+  }, [id, token, loggedInUser])
 
 
   const isOwner = Boolean(itemDetails.isOwner || (loggedInUser && itemDetails.ownerId === loggedInUser.id))

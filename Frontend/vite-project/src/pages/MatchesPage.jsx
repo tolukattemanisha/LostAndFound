@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react"
 import { Link, useNavigate } from "react-router-dom"
 import { BeatLoader } from "react-spinners"
-import { useAuth } from "../context/AuthContext"
+import { useAuth } from "../context/useAuth"
 import { API_BASE_URL, parseJsonSafe, resolveImageUrl } from "../config/api"
 
 const TEN_MINUTES_MS = 10 * 60 * 1000
