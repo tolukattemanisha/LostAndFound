@@ -1,5 +1,4 @@
 import path from "node:path"
-import { fileURLToPath } from "node:url"
 import express from "express"
 import dotenv from "dotenv"
 import cors from "cors"
@@ -11,9 +10,7 @@ import { UPLOADS_DIR } from "./uploads/upload.js"
 
 dotenv.config({ path: new URL("./.env", import.meta.url) })
 
-const isServerless = Boolean(
-  process.env.VERCEL || process.env.NETLIFY || process.env.AWS_LAMBDA_FUNCTION_NAME
-)
+const isServerless = Boolean(process.env.VERCEL || process.env.AWS_LAMBDA_FUNCTION_NAME)
 
 if (!isServerless && (!process.env.MONGO_URI || !process.env.JWT_SECRET)) {
   console.error("Missing required environment variables: MONGO_URI and/or JWT_SECRET")
@@ -98,10 +95,7 @@ const startServer = async () => {
   }
 }
 
-const isDirectRun =
-  process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)
-
-if (isDirectRun) {
+if (!isServerless) {
   startServer()
 }
 

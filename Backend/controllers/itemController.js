@@ -102,9 +102,7 @@ export const createItem = async (req, res) => {
     delete responseItem.embedding
     delete responseItem.embeddingText
 
-    const isServerless = Boolean(
-      process.env.VERCEL || process.env.NETLIFY || process.env.AWS_LAMBDA_FUNCTION_NAME
-    )
+    const isServerless = Boolean(process.env.VERCEL || process.env.AWS_LAMBDA_FUNCTION_NAME)
     if (isServerless) {
       await runPipeline(savedItem._id).catch((err) => {
         console.error("[Orchestrator] Serverless pipeline error:", err)
