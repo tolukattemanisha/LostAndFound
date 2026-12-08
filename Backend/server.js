@@ -12,8 +12,9 @@ import UploadAsset from "./models/UploadAsset.js"
 dotenv.config({ path: new URL("./.env", import.meta.url) })
 
 const isServerless = Boolean(process.env.VERCEL || process.env.AWS_LAMBDA_FUNCTION_NAME)
+const isTestEnv = Boolean(process.env.VITEST || process.env.NODE_ENV === "test")
 
-if (!isServerless && (!process.env.MONGO_URI || !process.env.JWT_SECRET)) {
+if (!isServerless && !isTestEnv && (!process.env.MONGO_URI || !process.env.JWT_SECRET)) {
   console.error("Missing required environment variables: MONGO_URI and/or JWT_SECRET")
   process.exit(1)
 }
@@ -61,10 +62,13 @@ const connectDB = async () => {
 }
 
 app.use(async (req, res, next) => {
+  if (isTestEnv && process.env.MOCK_DB === "1") {
+    return next()
+  }
   try {
     await connectDB()
     next()
-  } catch (err) {
+  } catch {
     res.status(500).json({ message: "Database connection failed" })
   }
 })
@@ -118,7 +122,7 @@ const startServer = async () => {
   }
 }
 
-if (!isServerless) {
+if (!isServerless && !isTestEnv) {
   startServer()
 }
 
